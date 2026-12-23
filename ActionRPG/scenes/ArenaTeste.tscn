@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://1vxvyultlsmx"]
+
+[ext_resource type="Script" uid="uid://cahemldm18q6i" path="res://scripts/player_controller.gd" id="1_4fr1i"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
+size = Vector3(20, 1, 20)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3qmwm"]
+size = Vector3(20, 1, 20)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4fr1i"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_jemds"]
+
+[node name="ArenaTeste" type="Node3D" unique_id=42595805]
+
+[node name="Chao" type="StaticBody3D" parent="." unique_id=182889376]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Chao" unique_id=1836801831]
+mesh = SubResource("BoxMesh_3qmwm")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Chao" unique_id=12311873]
+shape = SubResource("BoxShape3D_3qmwm")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1637704389]
+transform = Transform3D(0.70710677, -0.49999997, 0.49999997, 0, 0.70710677, 0.70710677, -0.70710677, -0.49999997, 0.49999997, 0, 0, 0)
+shadow_enabled = true
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+script = ExtResource("1_4fr1i")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Player" unique_id=2075598211]
+mesh = SubResource("BoxMesh_4fr1i")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=1855848229]
+shape = SubResource("BoxShape3D_jemds")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1018531109]
+transform = Transform3D(1, 0, 0, 0, 0.92718387, 0.37460658, 0, -0.37460658, 0.92718387, 0, 5, 10)

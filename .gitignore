@@ -1,0 +1,17 @@
+﻿# Cache e imports gerados automaticamente pelo Godot 4
+.godot/
+
+# Exports/builds finais (não vão para o repositório)
+exports/
+builds/
+*.exe
+*.pck
+*.zip
+
+# Arquivos do sistema Windows
+Thumbs.db
+desktop.ini
+
+# Backups temporários
+*.tmp
+*.bak
