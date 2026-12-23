@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cahemldm18q6i" path="res://scripts/player_controller.gd" id="1_4fr1i"]
 [ext_resource type="Script" uid="uid://c6i5usuu6lpm2" path="res://scripts/camera_rig.gd" id="2_jemds"]
+[ext_resource type="Script" uid="uid://u3vspognmv7e" path="res://scripts/stamina_component.gd" id="3_086tt"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
 size = Vector3(20, 1, 20)
@@ -40,10 +41,11 @@ shape = SubResource("BoxShape3D_3qmwm")
 transform = Transform3D(0.70710677, -0.49999997, 0.49999997, 0, 0.70710677, 0.70710677, -0.70710677, -0.49999997, 0.49999997, 0, 0, 0)
 shadow_enabled = true
 
-[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot")]
+[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot", "stamina_bar")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
 script = ExtResource("1_4fr1i")
 camera_pivot = NodePath("CameraPivot")
+stamina_bar = NodePath("../CanvasLayer/StaminaBar")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Player" unique_id=2075598211]
 mesh = SubResource("BoxMesh_4fr1i")
@@ -61,6 +63,9 @@ spring_length = 6.0
 margin = 0.2
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D" unique_id=1351597416]
+
+[node name="StaminaComponent" type="Node" parent="Player" unique_id=2101364155]
+script = ExtResource("3_086tt")
 
 [node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 groups=["lock_on_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -8)
@@ -81,3 +86,13 @@ mesh = SubResource("BoxMesh_086tt")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Parede" unique_id=127038140]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 6)
 shape = SubResource("BoxShape3D_jc5td")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=968115689]
+
+[node name="StaminaBar" type="ProgressBar" parent="CanvasLayer" unique_id=1872330431]
+offset_left = 7.0
+offset_top = 10.0
+offset_right = 260.0
+offset_bottom = 37.0
+value = 100.0
+show_percentage = false
