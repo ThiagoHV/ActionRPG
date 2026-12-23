@@ -15,6 +15,11 @@ extends CharacterBody3D
 
 @onready var stamina: Node = $StaminaComponent
 
+@export var hitbox: Area3D
+@export var attack_duration: float = 0.16
+
+var is_attacking: bool = false
+
 var is_dodging: bool = false
 var is_invulnerable: bool = false
 var _dodge_timer: float = 0.0
@@ -34,7 +39,6 @@ func _physics_process(delta: float) -> void:
 	# Tecla T (teste temporário): simula um ataque inimigo chegando em 0.16s
 	if Input.is_action_just_pressed("debug_incoming_hit"):
 		_incoming_hit_timer = perfect_step_window
-		print("[TESTE] Ataque chegando! Aperte SHIFT agora!")
 
 	if _incoming_hit_timer > 0.0:
 		_incoming_hit_timer -= delta
@@ -48,7 +52,8 @@ func _physics_process(delta: float) -> void:
 		"move_left", "move_right", "move_forward", "move_back"
 	)
 	var direction: Vector3 = _get_camera_relative_direction(input_dir)
-
+	if Input.is_action_just_pressed("attack_light") and not is_dodging and not is_attacking:
+		_perform_light_attack()
 	# Dispara Esquiva (Shift)
 	if Input.is_action_just_pressed("dodge") and not is_dodging:
 		_try_start_dodge(direction)
@@ -125,3 +130,12 @@ func _on_stamina_changed(current: float, max_value: float) -> void:
 	if stamina_bar != null:
 		stamina_bar.max_value = max_value
 		stamina_bar.value = current
+
+func _perform_light_attack() -> void:
+	if hitbox == null:
+		return
+	is_attacking = true
+	hitbox.start_swing()
+	await get_tree().create_timer(attack_duration).timeout
+	hitbox.end_swing()
+	is_attacking = false
