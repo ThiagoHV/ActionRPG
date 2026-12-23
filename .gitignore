@@ -15,3 +15,6 @@ desktop.ini
 # Backups temporários
 *.tmp
 *.bak
+
+# Pasta local de prompts (não versionada)
+Prompts/
