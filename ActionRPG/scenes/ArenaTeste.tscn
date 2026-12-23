@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://1vxvyultlsmx"]
 
 [ext_resource type="Script" uid="uid://cahemldm18q6i" path="res://scripts/player_controller.gd" id="1_4fr1i"]
+[ext_resource type="Script" uid="uid://c6i5usuu6lpm2" path="res://scripts/camera_rig.gd" id="2_jemds"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
 size = Vector3(20, 1, 20)
@@ -11,6 +12,18 @@ size = Vector3(20, 1, 20)
 [sub_resource type="BoxMesh" id="BoxMesh_4fr1i"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jemds"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4fr1i"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jemds"]
+albedo_color = Color(1, 0, 0, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_086tt"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_086tt"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_jc5td"]
+size = Vector3(4, 3, 0.5)
 
 [node name="ArenaTeste" type="Node3D" unique_id=42595805]
 
@@ -27,9 +40,10 @@ shape = SubResource("BoxShape3D_3qmwm")
 transform = Transform3D(0.70710677, -0.49999997, 0.49999997, 0, 0.70710677, 0.70710677, -0.70710677, -0.49999997, 0.49999997, 0, 0, 0)
 shadow_enabled = true
 
-[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616]
+[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
 script = ExtResource("1_4fr1i")
+camera_pivot = NodePath("CameraPivot")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Player" unique_id=2075598211]
 mesh = SubResource("BoxMesh_4fr1i")
@@ -37,5 +51,33 @@ mesh = SubResource("BoxMesh_4fr1i")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=1855848229]
 shape = SubResource("BoxShape3D_jemds")
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1018531109]
-transform = Transform3D(1, 0, 0, 0, 0.92718387, 0.37460658, 0, -0.37460658, 0.92718387, 0, 5, 10)
+[node name="CameraPivot" type="Node3D" parent="Player" unique_id=863291391]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+script = ExtResource("2_jemds")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot" unique_id=1831728448]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, 0.25881904, 0, -0.25881904, 0.9659258, 0, 0, 0)
+spring_length = 6.0
+margin = 0.2
+
+[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D" unique_id=1351597416]
+
+[node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 groups=["lock_on_targets"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -8)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="AlvoTeste" unique_id=1780981168]
+mesh = SubResource("CylinderMesh_4fr1i")
+surface_material_override/0 = SubResource("StandardMaterial3D_jemds")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="AlvoTeste" unique_id=441356995]
+shape = SubResource("BoxShape3D_086tt")
+
+[node name="Parede" type="StaticBody3D" parent="." unique_id=147669007]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Parede" unique_id=1638035239]
+transform = Transform3D(4, 0, 0, 0, 3, 0, 0, 0, 0.5, 0, 1.5, 6)
+mesh = SubResource("BoxMesh_086tt")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Parede" unique_id=127038140]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 6)
+shape = SubResource("BoxShape3D_jc5td")
