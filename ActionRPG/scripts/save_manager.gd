@@ -28,7 +28,6 @@ func save_game() -> void:
 		return
 
 	var fusion_curse := player.get_node_or_null("FusionCurseSystem")
-	var risk := player.get_node_or_null("RiskComponent")
 	var health := player.get_node_or_null("HealthComponent")
 
 	var weapon_id: String = "light"
@@ -43,7 +42,6 @@ func save_game() -> void:
 			"z": player.global_position.z,
 		},
 		"player_hp": health.current_hp if health != null else 100.0,
-		"risk": risk.current_risk if risk != null else 0.0,
 		"weapon": weapon_id,
 		"evolution": {
 			"evolved": player._evolved,
@@ -91,21 +89,29 @@ func load_game() -> void:
 
 	_load_cooldown_timer = load_cooldown
 
+	# 1. Posição do jogador
 	if data.has("player_pos"):
 		var pos: Dictionary = data["player_pos"]
 		player.global_position = Vector3(float(pos["x"]), float(pos["y"]), float(pos["z"]))
 
+	# 2. Vida
 	var health := player.get_node_or_null("HealthComponent")
 	if health != null and data.has("player_hp"):
 		health.current_hp = clamp(float(data["player_hp"]), 0.0, health.max_hp)
 		health.health_changed.emit(health.current_hp, health.max_hp)
 
+	# 3. Anti-exploit: sempre zera Risco e Estamina ao dar load!
 	var risk := player.get_node_or_null("RiskComponent")
-	if risk != null and data.has("risk"):
-		risk.current_risk = clamp(float(data["risk"]), 0.0, risk.max_risk)
-		risk._decay_timer = 0.0
-		risk._emit_state()
+	if risk != null:
+		risk.reset_risk()
 
+	var stamina := player.get_node_or_null("StaminaComponent")
+	if stamina != null:
+		stamina.current_stamina = 0.0
+		stamina._regen_timer = stamina.regen_delay
+		stamina.stamina_changed.emit(0.0, stamina.max_stamina)
+
+	# 4. Evolução da arma
 	if data.has("evolution"):
 		var ev: Dictionary = data["evolution"]
 		player._evolved = bool(ev.get("evolved", false))
@@ -115,18 +121,20 @@ func load_game() -> void:
 		player._bonus_parry_window = float(ev.get("bonus_parry_window", 0.0))
 		player._posture_bonus_mult = float(ev.get("posture_bonus_mult", 1.0))
 
+	# 5. Arma equipada
 	var weapon_id: String = str(data.get("weapon", "light"))
 	if weapon_id == "heavy" and player.weapon_heavy != null:
 		player.equip_weapon(player.weapon_heavy)
 	elif player.weapon_light != null:
 		player.equip_weapon(player.weapon_light)
 
+	# 6. Maldição
 	var fusion_curse := player.get_node_or_null("FusionCurseSystem")
 	if fusion_curse != null and data.has("curse_active"):
 		fusion_curse.curse_active = bool(data["curse_active"])
 		fusion_curse._update_curse_visual()
 
-	print("[LOAD] Save carregado! Pos: ", player.global_position, " | Arma: ", weapon_id, " | Maldicao: ", data.get("curse_active", false))
+	print("[LOAD] Carregado! Risk e Stamina zerados (anti-exploit).")
 
 
 func _backup_existing_save() -> void:
