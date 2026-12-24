@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://m5dwlhqn5u0i" path="res://scripts/fusion_curse_system.gd" id="9_6eru0"]
 [ext_resource type="Script" uid="uid://bksvmrb3sk413" path="res://scripts/combat_hud.gd" id="9_o7s4x"]
 [ext_resource type="Script" uid="uid://dqxaaatm6f3vk" path="res://scripts/enemy_health_bar.gd" id="9_upt6x"]
+[ext_resource type="Script" uid="uid://caico006pyilu" path="res://scripts/save_manager.gd" id="14_xknpk"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
 size = Vector3(20, 1, 20)
@@ -202,3 +203,7 @@ offset_left = 31.0
 offset_top = 89.0
 offset_right = 272.0
 offset_bottom = 113.0
+
+[node name="SaveManager" type="Node" parent="." unique_id=1738149145 node_paths=PackedStringArray("player")]
+script = ExtResource("14_xknpk")
+player = NodePath("../Player")
