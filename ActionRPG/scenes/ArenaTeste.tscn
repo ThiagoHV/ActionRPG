@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://ctee2o2nr3tq3" path="res://scripts/hitbox_component.gd" id="3_swarl"]
 [ext_resource type="Script" uid="uid://dikxnmfu02b7h" path="res://scripts/health_component.gd" id="4_jc5td"]
 [ext_resource type="Script" uid="uid://btwjhxe2k6e5u" path="res://scripts/posture_component.gd" id="5_gie0u"]
+[ext_resource type="Script" uid="uid://c5g1fh40gq0yy" path="res://scripts/risk_component.gd" id="5_phv22"]
 [ext_resource type="Script" uid="uid://cedxwfcmlnsft" path="res://scripts/hurtbox_component.gd" id="7_swarl"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
@@ -77,9 +78,10 @@ margin = 0.2
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D" unique_id=1351597416]
 
-[node name="HitboxComponent" type="Area3D" parent="Player/CameraPivot" unique_id=2135335412]
+[node name="HitboxComponent" type="Area3D" parent="Player/CameraPivot" unique_id=2135335412 node_paths=PackedStringArray("risk_component")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.4)
 script = ExtResource("3_swarl")
+risk_component = NodePath("../../RiskComponent")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player/CameraPivot/HitboxComponent" unique_id=1140224905]
 shape = SubResource("BoxShape3D_swarl")
@@ -89,6 +91,9 @@ mesh = SubResource("BoxMesh_phv22")
 
 [node name="StaminaComponent" type="Node" parent="Player" unique_id=2101364155]
 script = ExtResource("3_086tt")
+
+[node name="RiskComponent" type="Node" parent="Player" unique_id=1917005801]
+script = ExtResource("5_phv22")
 
 [node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 groups=["lock_on_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -8)

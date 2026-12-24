@@ -2,7 +2,8 @@ extends Area3D
 
 @export var damage: float = 20.0
 @export var posture_damage: float = 20.0
-@export var hitstop_duration: float = 0.055  # ~3-4 frames de impacto!
+@export var hitstop_duration: float = 0.055
+@export var risk_component: Node
 
 var _already_hit: Array[Node] = []
 
@@ -29,7 +30,8 @@ func _on_area_entered(area: Area3D) -> void:
 		return
 	if area.has_method("receive_hit"):
 		_already_hit.append(area)
-		area.receive_hit(damage, posture_damage)
+		var mult: float = risk_component.get_damage_multiplier() if risk_component != null else 1.0
+		area.receive_hit(damage * mult, posture_damage)
 		_trigger_hitstop()
 
 
