@@ -6,12 +6,13 @@ extends CharacterBody3D
 @export var camera_pivot: Node3D
 @export var stamina_bar: ProgressBar
 @export var hitbox: Area3D
+@export var sfx_manager: Node
 @export var respawn_delay: float = 2.5
 
 @export var weapon_light: WeaponData
 @export var weapon_heavy: WeaponData
-@export var model_light: Node3D   # arraste dagger_light aqui!
-@export var model_heavy: Node3D   # arraste greatsword_heavy aqui!
+@export var model_light: Node3D
+@export var model_heavy: Node3D
 
 @export var perfect_step_window: float = 0.16
 @export var perfect_step_stamina_gain: float = 18.0
@@ -186,7 +187,6 @@ func _respawn() -> void:
 func equip_weapon(weapon: WeaponData) -> void:
 	current_weapon = weapon
 
-	# Troca visível do modelo 3D na mão do jogador!
 	var is_heavy: bool = (weapon == weapon_heavy)
 	if model_light != null:
 		model_light.visible = not is_heavy
@@ -259,6 +259,8 @@ func _perform_light_attack() -> void:
 	is_attacking = true
 	_attack_uses += 1
 	_check_evolution()
+	if sfx_manager != null:
+		sfx_manager.play_swing()
 	var dur: float = current_weapon.attack_duration if current_weapon != null else 0.16
 	hitbox.start_swing()
 	await get_tree().create_timer(dur).timeout
@@ -270,6 +272,9 @@ func _try_start_dodge(direction: Vector3) -> void:
 	var cost: float = current_weapon.dodge_stamina_cost if current_weapon != null else 20.0
 	if not stamina.spend(cost):
 		return
+
+	if sfx_manager != null:
+		sfx_manager.play_dodge()
 
 	if direction == Vector3.ZERO and camera_pivot != null:
 		var back: Vector3 = camera_pivot.global_basis.z
@@ -298,6 +303,8 @@ func _try_parry() -> void:
 func trigger_perfect_step() -> void:
 	if is_dead:
 		return
+	if sfx_manager != null:
+		sfx_manager.play_perfect_step()
 	var cost: float = current_weapon.dodge_stamina_cost if current_weapon != null else 20.0
 	var risk_mult: float = fusion_curse.get_risk_gain_multiplier() if fusion_curse != null else 1.0
 	stamina.restore(cost + perfect_step_stamina_gain)
@@ -311,6 +318,8 @@ func trigger_perfect_step() -> void:
 func trigger_perfect_parry() -> void:
 	if is_dead:
 		return
+	if sfx_manager != null:
+		sfx_manager.play_parry()
 	_parry_uses += 1
 	_check_evolution()
 	var risk_mult: float = fusion_curse.get_risk_gain_multiplier() if fusion_curse != null else 1.0

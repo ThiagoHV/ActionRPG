@@ -19,6 +19,17 @@
 [ext_resource type="Script" uid="uid://bxeasx5bgveea" path="res://scripts/training_dummy_attacker.gd" id="10_gh48j"]
 [ext_resource type="Script" uid="uid://caico006pyilu" path="res://scripts/save_manager.gd" id="14_xknpk"]
 [ext_resource type="PackedScene" path="res://assets/SkeletonGuardian.scn" id="17_d6cko"]
+[ext_resource type="Script" uid="uid://svepng5bjf5v" path="res://scripts/sfx_manager.gd" id="20_x6f5v"]
+[ext_resource type="AudioStream" uid="uid://cscra1kvajcew" path="res://assets/audio/LightSwing.mp3" id="21_f6jg6"]
+[ext_resource type="AudioStream" uid="uid://c1gm0llv1wapu" path="res://assets/audio/HeavySwing.mp3" id="22_lfyv4"]
+[ext_resource type="AudioStream" uid="uid://b4wh17ywcdkum" path="res://assets/audio/LightHit.mp3" id="23_5l5ke"]
+[ext_resource type="AudioStream" uid="uid://0jsak7toewom" path="res://assets/audio/HeavyHit.mp3" id="24_aq827"]
+[ext_resource type="AudioStream" uid="uid://b1ps2fwqs4n8x" path="res://assets/audio/Parry.mp3" id="25_n00v1"]
+[ext_resource type="AudioStream" uid="uid://bt3ssjphsjfc8" path="res://assets/audio/PerfectStep (Esquiva).mp3" id="26_s22ea"]
+[ext_resource type="AudioStream" uid="uid://dk6p2bolmdmah" path="res://assets/audio/PerfectDashMoment.mp3" id="27_o3gqg"]
+[ext_resource type="AudioStream" uid="uid://drqnc288vt8g3" path="res://assets/audio/Step1.mp3" id="28_a4ok0"]
+[ext_resource type="AudioStream" uid="uid://upyk1aogyxls" path="res://assets/audio/Step2.mp3" id="29_soe4v"]
+[ext_resource type="AudioStream" uid="uid://c8psphk5pokgv" path="res://assets/audio/Step3.mp3" id="30_wtupt"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_7ej12"]
 render_priority = 0
@@ -122,12 +133,13 @@ light_color = Color(1, 0.8235294, 0.61960787, 1)
 light_energy = 1.35
 shadow_enabled = true
 
-[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot", "stamina_bar", "hitbox", "model_light", "model_heavy")]
+[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot", "stamina_bar", "hitbox", "sfx_manager", "model_light", "model_heavy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
 script = ExtResource("1_4fr1i")
 camera_pivot = NodePath("CameraPivot")
 stamina_bar = NodePath("../CanvasLayer/StaminaBar")
 hitbox = NodePath("CameraPivot/HitboxComponent")
+sfx_manager = NodePath("../SFXManager")
 weapon_light = ExtResource("2_nfky7")
 weapon_heavy = ExtResource("3_6eru0")
 model_light = NodePath("CameraPivot/WeaponPivot/dagger_light")
@@ -290,3 +302,16 @@ player = NodePath("../Player")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=687754508]
 environment = SubResource("Environment_gh48j")
+
+[node name="SFXManager" type="Node" parent="." unique_id=402861489 node_paths=PackedStringArray("player", "enemy_health")]
+script = ExtResource("20_x6f5v")
+player = NodePath("../Player")
+enemy_health = NodePath("../AlvoTeste/HealthComponent")
+sfx_light_swing = ExtResource("21_f6jg6")
+sfx_heavy_swing = ExtResource("22_lfyv4")
+sfx_light_hit = ExtResource("23_5l5ke")
+sfx_heavy_hit = ExtResource("24_aq827")
+sfx_parry = ExtResource("25_n00v1")
+sfx_dodge = ExtResource("26_s22ea")
+sfx_perfect_dash = ExtResource("27_o3gqg")
+sfx_footsteps = Array[AudioStream]([ExtResource("28_a4ok0"), ExtResource("29_soe4v"), ExtResource("30_wtupt")])
