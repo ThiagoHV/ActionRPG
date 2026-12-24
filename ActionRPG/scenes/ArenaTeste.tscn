@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://1vxvyultlsmx"]
 
 [ext_resource type="Script" uid="uid://cahemldm18q6i" path="res://scripts/player_controller.gd" id="1_4fr1i"]
+[ext_resource type="Shader" uid="uid://cs8ssfkjcfvnd" path="res://assets/cel_shading.gdshader" id="1_7ej12"]
 [ext_resource type="Script" uid="uid://c6i5usuu6lpm2" path="res://scripts/camera_rig.gd" id="2_jemds"]
 [ext_resource type="Resource" uid="uid://ca4mret7d5516" path="res://data/adaga_leve.tres" id="2_nfky7"]
 [ext_resource type="Resource" uid="uid://jql16iyp0424" path="res://data/espadao_pesado.tres" id="3_6eru0"]
@@ -16,6 +17,16 @@
 [ext_resource type="Script" uid="uid://bxeasx5bgveea" path="res://scripts/training_dummy_attacker.gd" id="10_gh48j"]
 [ext_resource type="Script" uid="uid://caico006pyilu" path="res://scripts/save_manager.gd" id="14_xknpk"]
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7ej12"]
+render_priority = 0
+shader = ExtResource("1_7ej12")
+shader_parameter/albedo_color = Color(0.18431373, 0.20784314, 0.27058825, 1)
+shader_parameter/shadow_threshold = 0.35
+shader_parameter/shadow_smoothness = 0.04
+shader_parameter/shadow_tint = Color(0.32, 0.34, 0.52, 1)
+shader_parameter/rim_color = Color(0.95, 0.72, 0.42, 1)
+shader_parameter/rim_strength = 0.35
+
 [sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
 size = Vector3(20, 1, 20)
 
@@ -23,6 +34,16 @@ size = Vector3(20, 1, 20)
 size = Vector3(20, 1, 20)
 
 [sub_resource type="BoxMesh" id="BoxMesh_4fr1i"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_x6f5v"]
+render_priority = 0
+shader = ExtResource("1_7ej12")
+shader_parameter/albedo_color = Color(0.85882354, 0.89411765, 0.9411765, 1)
+shader_parameter/shadow_threshold = 0.35
+shader_parameter/shadow_smoothness = 0.04
+shader_parameter/shadow_tint = Color(0.32, 0.34, 0.52, 1)
+shader_parameter/rim_color = Color(0.95, 0.72, 0.42, 1)
+shader_parameter/rim_strength = 0.35
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jemds"]
 
@@ -44,10 +65,39 @@ albedo_color = Color(1, 0, 0, 1)
 [sub_resource type="ViewportTexture" id="ViewportTexture_o7s4x"]
 viewport_path = NodePath("AlvoTeste/SubViewport")
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_e5qlj"]
+render_priority = 0
+shader = ExtResource("1_7ej12")
+shader_parameter/albedo_color = Color(0.2901961, 0.3137255, 0.3882353, 1)
+shader_parameter/shadow_threshold = 0.35
+shader_parameter/shadow_smoothness = 0.04
+shader_parameter/shadow_tint = Color(0.32, 0.34, 0.52, 1)
+shader_parameter/rim_color = Color(0.95, 0.72, 0.42, 1)
+shader_parameter/rim_strength = 0.35
+
 [sub_resource type="BoxMesh" id="BoxMesh_086tt"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jc5td"]
 size = Vector3(4, 3, 0.5)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7ej12"]
+sky_top_color = Color(0.07450981, 0.105882354, 0.21960784, 1)
+sky_horizon_color = Color(0.8509804, 0.48235294, 0.21960784, 1)
+ground_horizon_color = Color(0.16862746, 0.13333334, 0.2, 1)
+
+[sub_resource type="Sky" id="Sky_gh48j"]
+sky_material = SubResource("ProceduralSkyMaterial_7ej12")
+
+[sub_resource type="Environment" id="Environment_gh48j"]
+background_mode = 2
+sky = SubResource("Sky_gh48j")
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.7
+glow_bloom = 0.15
+fog_enabled = true
+fog_light_color = Color(0.14117648, 0.16470589, 0.27450982, 1)
+fog_density = 0.025
 
 [node name="ArenaTeste" type="Node3D" unique_id=42595805]
 
@@ -55,13 +105,16 @@ size = Vector3(4, 3, 0.5)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Chao" unique_id=1836801831]
+material_override = SubResource("ShaderMaterial_7ej12")
 mesh = SubResource("BoxMesh_3qmwm")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Chao" unique_id=12311873]
 shape = SubResource("BoxShape3D_3qmwm")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1637704389]
-transform = Transform3D(0.70710677, -0.49999997, 0.49999997, 0, 0.70710677, 0.70710677, -0.70710677, -0.49999997, 0.49999997, 0, 0, 0)
+transform = Transform3D(0.7880107, -0.28903556, 0.54359674, 0, 0.8829475, 0.46947154, -0.61566144, -0.36994863, 0.6957721, 0, 0, 0)
+light_color = Color(1, 0.8235294, 0.61960787, 1)
+light_energy = 1.35
 shadow_enabled = true
 
 [node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot", "stamina_bar", "hitbox")]
@@ -75,6 +128,7 @@ weapon_heavy = ExtResource("3_6eru0")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Player" unique_id=2075598211]
 mesh = SubResource("BoxMesh_4fr1i")
+surface_material_override/0 = SubResource("ShaderMaterial_x6f5v")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=1855848229]
 shape = SubResource("BoxShape3D_jemds")
@@ -169,6 +223,7 @@ posture = NodePath("../PostureComponent")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Parede" unique_id=1638035239]
 transform = Transform3D(4, 0, 0, 0, 3, 0, 0, 0, 0.5, 0, 1.5, 6)
+material_override = SubResource("ShaderMaterial_e5qlj")
 mesh = SubResource("BoxMesh_086tt")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Parede" unique_id=127038140]
@@ -210,3 +265,6 @@ offset_bottom = 113.0
 [node name="SaveManager" type="Node" parent="." unique_id=1738149145 node_paths=PackedStringArray("player")]
 script = ExtResource("14_xknpk")
 player = NodePath("../Player")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=687754508]
+environment = SubResource("Environment_gh48j")
