@@ -8,6 +8,8 @@
 [ext_resource type="Script" uid="uid://btwjhxe2k6e5u" path="res://scripts/posture_component.gd" id="5_gie0u"]
 [ext_resource type="Script" uid="uid://c5g1fh40gq0yy" path="res://scripts/risk_component.gd" id="5_phv22"]
 [ext_resource type="Script" uid="uid://cedxwfcmlnsft" path="res://scripts/hurtbox_component.gd" id="7_swarl"]
+[ext_resource type="Script" uid="uid://bksvmrb3sk413" path="res://scripts/combat_hud.gd" id="9_o7s4x"]
+[ext_resource type="Script" uid="uid://dqxaaatm6f3vk" path="res://scripts/enemy_health_bar.gd" id="9_upt6x"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
 size = Vector3(20, 1, 20)
@@ -33,6 +35,9 @@ albedo_color = Color(1, 0, 0, 1)
 [sub_resource type="BoxShape3D" id="BoxShape3D_086tt"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_thox4"]
+
+[sub_resource type="ViewportTexture" id="ViewportTexture_o7s4x"]
+viewport_path = NodePath("AlvoTeste/SubViewport")
 
 [sub_resource type="BoxMesh" id="BoxMesh_086tt"]
 
@@ -95,6 +100,9 @@ script = ExtResource("3_086tt")
 [node name="RiskComponent" type="Node" parent="Player" unique_id=1917005801]
 script = ExtResource("5_phv22")
 
+[node name="HealthComponent" type="Node" parent="Player" unique_id=1586028104]
+script = ExtResource("4_jc5td")
+
 [node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 groups=["lock_on_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -8)
 
@@ -119,6 +127,31 @@ posture = NodePath("../PostureComponent")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AlvoTeste/HurtboxComponent" unique_id=1313188576]
 shape = SubResource("CylinderShape3D_thox4")
 
+[node name="SubViewport" type="SubViewport" parent="AlvoTeste" unique_id=488310896]
+transparent_bg = true
+size = Vector2i(220, 40)
+
+[node name="EnemyHPBar" type="ProgressBar" parent="AlvoTeste/SubViewport" unique_id=1939024307]
+offset_top = 4.0
+offset_right = 220.0
+offset_bottom = 20.0
+show_percentage = false
+
+[node name="EnemyPostureBar" type="ProgressBar" parent="AlvoTeste/SubViewport" unique_id=1387978350]
+offset_top = 24.0
+offset_right = 220.0
+offset_bottom = 34.0
+show_percentage = false
+
+[node name="HealthBar3D" type="Sprite3D" parent="AlvoTeste" unique_id=1174148722 node_paths=PackedStringArray("health", "posture")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+pixel_size = 0.008
+billboard = 1
+texture = SubResource("ViewportTexture_o7s4x")
+script = ExtResource("9_upt6x")
+health = NodePath("../HealthComponent")
+posture = NodePath("../PostureComponent")
+
 [node name="Parede" type="StaticBody3D" parent="." unique_id=147669007]
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Parede" unique_id=1638035239]
@@ -129,12 +162,34 @@ mesh = SubResource("BoxMesh_086tt")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 6)
 shape = SubResource("BoxShape3D_jc5td")
 
-[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=968115689]
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=968115689 node_paths=PackedStringArray("player_health", "player_stamina", "player_risk")]
+script = ExtResource("9_o7s4x")
+player_health = NodePath("../Player/HealthComponent")
+player_stamina = NodePath("../Player/StaminaComponent")
+player_risk = NodePath("../Player/RiskComponent")
 
 [node name="StaminaBar" type="ProgressBar" parent="CanvasLayer" unique_id=1872330431]
-offset_left = 7.0
-offset_top = 10.0
-offset_right = 260.0
-offset_bottom = 37.0
+offset_left = 24.0
+offset_top = 56.0
+offset_right = 280.0
+offset_bottom = 83.0
 value = 100.0
 show_percentage = false
+
+[node name="PlayerHPBar" type="ProgressBar" parent="CanvasLayer" unique_id=266628509]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 280.0
+offset_bottom = 51.0
+
+[node name="RiskBar" type="ProgressBar" parent="CanvasLayer" unique_id=1561777815]
+offset_left = 24.0
+offset_top = 88.0
+offset_right = 280.0
+offset_bottom = 115.0
+
+[node name="RiskLabel" type="Label" parent="CanvasLayer" unique_id=1575234318]
+offset_left = 31.0
+offset_top = 89.0
+offset_right = 272.0
+offset_bottom = 113.0
