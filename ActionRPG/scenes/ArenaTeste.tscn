@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://m5dwlhqn5u0i" path="res://scripts/fusion_curse_system.gd" id="9_6eru0"]
 [ext_resource type="Script" uid="uid://bksvmrb3sk413" path="res://scripts/combat_hud.gd" id="9_o7s4x"]
 [ext_resource type="Script" uid="uid://dqxaaatm6f3vk" path="res://scripts/enemy_health_bar.gd" id="9_upt6x"]
+[ext_resource type="Script" uid="uid://bxeasx5bgveea" path="res://scripts/training_dummy_attacker.gd" id="10_gh48j"]
 [ext_resource type="Script" uid="uid://caico006pyilu" path="res://scripts/save_manager.gd" id="14_xknpk"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_3qmwm"]
@@ -112,8 +113,10 @@ script = ExtResource("4_jc5td")
 [node name="FusionCurseSystem" type="Node" parent="Player" unique_id=762077834]
 script = ExtResource("9_6eru0")
 
-[node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 groups=["lock_on_targets"]]
+[node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 node_paths=PackedStringArray("player") groups=["lock_on_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -8)
+script = ExtResource("10_gh48j")
+player = NodePath("../Player")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="AlvoTeste" unique_id=1780981168]
 mesh = SubResource("CylinderMesh_4fr1i")

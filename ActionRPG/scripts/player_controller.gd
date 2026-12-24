@@ -6,6 +6,7 @@ extends CharacterBody3D
 @export var camera_pivot: Node3D
 @export var stamina_bar: ProgressBar
 @export var hitbox: Area3D
+@export var respawn_delay: float = 2.5
 
 @export var weapon_light: WeaponData
 @export var weapon_heavy: WeaponData
@@ -20,12 +21,16 @@ extends CharacterBody3D
 
 @onready var stamina: Node = $StaminaComponent
 @onready var risk: Node = $RiskComponent
+@onready var health: Node = get_node_or_null("HealthComponent")
 @onready var fusion_curse: Node = get_node_or_null("FusionCurseSystem")
+@onready var mesh: MeshInstance3D = get_node_or_null("MeshInstance3D")
 
 var current_weapon: WeaponData = null
+var is_dead: bool = false
 var is_dodging: bool = false
 var is_invulnerable: bool = false
 var is_attacking: bool = false
+var _spawn_position: Vector3 = Vector3.ZERO
 var _dodge_timer: float = 0.0
 var _dodge_direction: Vector3 = Vector3.ZERO
 var _incoming_hit_timer: float = 0.0
@@ -40,16 +45,29 @@ var _posture_bonus_mult: float = 1.0
 
 
 func _ready() -> void:
+	_spawn_position = global_position
+
 	if stamina_bar != null:
 		stamina_bar.max_value = stamina.max_stamina
 		stamina_bar.value = stamina.current_stamina
 		stamina.stamina_changed.connect(_on_stamina_changed)
+
+	if health != null:
+		health.died.connect(_on_died)
 
 	if weapon_light != null:
 		equip_weapon(weapon_light)
 
 
 func _physics_process(delta: float) -> void:
+	if is_dead:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		move_and_slide()
+		return
+
 	if Input.is_action_just_pressed("weapon_1") and weapon_light != null:
 		equip_weapon(weapon_light)
 	elif Input.is_action_just_pressed("weapon_2") and weapon_heavy != null:
@@ -111,6 +129,57 @@ func _physics_process(delta: float) -> void:
 			velocity.z = move_toward(velocity.z, 0.0, move_speed)
 
 	move_and_slide()
+
+
+func _on_died() -> void:
+	if is_dead:
+		return
+	is_dead = true
+	is_dodging = false
+	is_invulnerable = false
+	is_attacking = false
+	_parry_timer = 0.0
+	_incoming_hit_timer = 0.0
+
+	if hitbox != null:
+		hitbox.end_swing()
+	if risk != null:
+		risk.reset_risk()
+
+	# Visual de morte (escurece e tomba o cubo)
+	if mesh != null:
+		mesh.rotation_degrees.z = 90.0
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.22, 0.22, 0.25)
+		mesh.set_surface_override_material(0, mat)
+
+	print("[VOCE MORREU!] Respawnando em %.1fs..." % respawn_delay)
+	await get_tree().create_timer(respawn_delay).timeout
+	_respawn()
+
+
+func _respawn() -> void:
+	global_position = _spawn_position
+	velocity = Vector3.ZERO
+	is_dead = false
+
+	if health != null:
+		health.current_hp = health.max_hp
+		health.health_changed.emit(health.current_hp, health.max_hp)
+	if stamina != null:
+		stamina.current_stamina = stamina.max_stamina
+		stamina.stamina_changed.emit(stamina.current_stamina, stamina.max_stamina)
+	if risk != null:
+		risk.reset_risk()
+
+	if mesh != null:
+		mesh.rotation_degrees.z = 0.0
+		if fusion_curse != null:
+			fusion_curse._update_curse_visual()
+		else:
+			mesh.set_surface_override_material(0, null)
+
+	print("[RESPAWN] De volta ao ponto inicial!")
 
 
 func equip_weapon(weapon: WeaponData) -> void:
@@ -217,6 +286,8 @@ func _try_parry() -> void:
 
 
 func trigger_perfect_step() -> void:
+	if is_dead:
+		return
 	var cost: float = current_weapon.dodge_stamina_cost if current_weapon != null else 20.0
 	var risk_mult: float = fusion_curse.get_risk_gain_multiplier() if fusion_curse != null else 1.0
 	stamina.restore(cost + perfect_step_stamina_gain)
@@ -228,6 +299,8 @@ func trigger_perfect_step() -> void:
 
 
 func trigger_perfect_parry() -> void:
+	if is_dead:
+		return
 	_parry_uses += 1
 	_check_evolution()
 	var risk_mult: float = fusion_curse.get_risk_gain_multiplier() if fusion_curse != null else 1.0
