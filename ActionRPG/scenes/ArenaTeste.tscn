@@ -91,6 +91,8 @@ sky_material = SubResource("ProceduralSkyMaterial_7ej12")
 [sub_resource type="Environment" id="Environment_gh48j"]
 background_mode = 2
 sky = SubResource("Sky_gh48j")
+ambient_light_source = 3
+ambient_light_energy = 0.5
 tonemap_mode = 3
 glow_enabled = true
 glow_intensity = 0.7
@@ -197,6 +199,7 @@ shape = SubResource("CylinderShape3D_thox4")
 [node name="SubViewport" type="SubViewport" parent="AlvoTeste" unique_id=488310896]
 transparent_bg = true
 size = Vector2i(220, 40)
+render_target_update_mode = 4
 
 [node name="EnemyHPBar" type="ProgressBar" parent="AlvoTeste/SubViewport" unique_id=1939024307]
 offset_top = 4.0
