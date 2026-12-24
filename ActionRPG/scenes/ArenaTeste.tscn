@@ -18,6 +18,7 @@
 [ext_resource type="Script" uid="uid://dqxaaatm6f3vk" path="res://scripts/enemy_health_bar.gd" id="9_upt6x"]
 [ext_resource type="Script" uid="uid://bxeasx5bgveea" path="res://scripts/training_dummy_attacker.gd" id="10_gh48j"]
 [ext_resource type="Script" uid="uid://caico006pyilu" path="res://scripts/save_manager.gd" id="14_xknpk"]
+[ext_resource type="PackedScene" path="res://assets/SkeletonGuardian.scn" id="17_d6cko"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_7ej12"]
 render_priority = 0
@@ -189,6 +190,7 @@ script = ExtResource("10_gh48j")
 player = NodePath("../Player")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="AlvoTeste" unique_id=1780981168]
+visible = false
 mesh = SubResource("CylinderMesh_4fr1i")
 surface_material_override/0 = SubResource("StandardMaterial3D_jemds")
 
@@ -228,13 +230,16 @@ offset_bottom = 34.0
 show_percentage = false
 
 [node name="HealthBar3D" type="Sprite3D" parent="AlvoTeste" unique_id=1174148722 node_paths=PackedStringArray("health", "posture")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
 pixel_size = 0.008
 billboard = 1
 texture = SubResource("ViewportTexture_o7s4x")
 script = ExtResource("9_upt6x")
 health = NodePath("../HealthComponent")
 posture = NodePath("../PostureComponent")
+
+[node name="SkeletonGuardian" parent="AlvoTeste" unique_id=168769429 instance=ExtResource("17_d6cko")]
+transform = Transform3D(-2.3, 0, -2.0107238e-07, 0, 2.3, 0, 2.0107238e-07, 0, -2.3, 0, -1, 0)
 
 [node name="Parede" type="StaticBody3D" parent="." unique_id=147669007]
 

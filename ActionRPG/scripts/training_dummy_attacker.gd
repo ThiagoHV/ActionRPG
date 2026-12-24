@@ -3,29 +3,37 @@ extends StaticBody3D
 @export var player: CharacterBody3D
 @export var attack_damage: float = 18.0
 @export var attack_range: float = 4.2
-@export var telegraph_duration: float = 0.85
+@export var telegraph_duration: float = 0.72
 @export var attack_cooldown: float = 2.0
 @export var parry_posture_return: float = 25.0
 @export var max_posture_damage_bonus: float = 0.50
 @export var rage_posture_percent: float = 0.60
-@export var stagger_duration: float = 3.2
+@export var kneel_drop_time: float = 0.40
+@export var kneel_hold_time: float = 2.2
+@export var stagger_anim: String = "A365_Kneel_on_One_Knee_and_Stand"
 
-@onready var mesh: MeshInstance3D = get_node_or_null("MeshInstance3D")
 @onready var health: Node = get_node_or_null("HealthComponent")
 @onready var posture: Node = get_node_or_null("PostureComponent")
 
+var _anim: AnimationPlayer = null
 var _is_dead: bool = false
 var _is_staggered: bool = false
 var _is_attacking_loop: bool = false
-var _base_material: Material = null
-var _base_rotation: Vector3 = Vector3.ZERO
 var _dizzy_pivot: Node3D = null
+
+const ANIM_IDLE: String = "A000_Idle"
+const ANIM_ATTACK: String = "A206_Spartan_Kick"
+const ANIM_DEATH: String = "A189_Dying_Backwards"
+const ANIM_ARISE: String = "A003_Arise"
 
 
 func _ready() -> void:
-	_base_rotation = rotation_degrees
-	if mesh != null:
-		_base_material = mesh.get_surface_override_material(0)
+	_anim = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim != null:
+		_disable_scale_tracks()
+		if _anim.has_animation(ANIM_IDLE):
+			_anim.get_animation(ANIM_IDLE).loop_mode = Animation.LOOP_LINEAR
+		_play_anim(ANIM_IDLE)
 
 	if health != null:
 		health.died.connect(_on_died)
@@ -39,9 +47,37 @@ func _ready() -> void:
 	_start_attack_loop()
 
 
+func _disable_scale_tracks() -> void:
+	var disabled_count: int = 0
+	for anim_name in _anim.get_animation_list():
+		var anim: Animation = _anim.get_animation(anim_name)
+		if anim == null:
+			continue
+		for t in range(anim.get_track_count()):
+			if anim.track_get_type(t) == Animation.TYPE_SCALE_3D:
+				anim.track_set_enabled(t, false)
+				disabled_count += 1
+	print("[GUARDIAN] Trilhas de scale desativadas: ", disabled_count)
+
+
 func _process(delta: float) -> void:
 	if _is_staggered and _dizzy_pivot != null:
 		_dizzy_pivot.rotate_y(4.5 * delta)
+
+	if not _is_dead and not _is_staggered and player != null and not player.is_dead:
+		var dir: Vector3 = player.global_position - global_position
+		dir.y = 0.0
+		if dir.length_squared() > 0.01:
+			var target_yaw: float = atan2(-dir.x, -dir.z)
+			rotation.y = lerp_angle(rotation.y, target_yaw, 6.0 * delta)
+
+
+func _play_anim(anim_name: String, blend: float = 0.18, speed: float = 1.0) -> void:
+	if _anim == null or not _anim.has_animation(anim_name):
+		return
+	_anim.speed_scale = speed
+	if _anim.current_animation != anim_name:
+		_anim.play(anim_name, blend)
 
 
 func _create_dizzy_fx() -> void:
@@ -70,14 +106,27 @@ func _on_posture_broken() -> void:
 	_is_staggered = true
 	if posture != null:
 		posture.is_locked = true
-	scale = Vector3.ONE
-	rotation_degrees = _base_rotation + Vector3(0.0, 0.0, 18.0)
-	_set_glow(Color(0.35, 0.30, 0.40), 0.8)
 	if _dizzy_pivot != null:
 		_dizzy_pivot.visible = true
 
-	print("[STAGGERED!] ", name, " atordoado por %.1fs!" % stagger_duration)
-	await get_tree().create_timer(stagger_duration).timeout
+	_play_anim(stagger_anim, 0.12, 1.0)
+	await get_tree().create_timer(kneel_drop_time).timeout
+	if _is_dead:
+		_end_stagger()
+		return
+
+	if _anim != null:
+		_anim.speed_scale = 0.0
+	await get_tree().create_timer(kneel_hold_time).timeout
+	if _is_dead:
+		_end_stagger()
+		return
+
+	if _dizzy_pivot != null:
+		_dizzy_pivot.visible = false
+	if _anim != null:
+		_anim.speed_scale = 1.0
+	await get_tree().create_timer(1.1).timeout
 
 	_end_stagger()
 
@@ -86,11 +135,12 @@ func _end_stagger() -> void:
 	_is_staggered = false
 	if posture != null:
 		posture.is_locked = false
-	rotation_degrees = _base_rotation
 	if _dizzy_pivot != null:
 		_dizzy_pivot.visible = false
+	if _anim != null:
+		_anim.speed_scale = 1.0
 	if not _is_dead:
-		_restore_material()
+		_play_anim(ANIM_IDLE, 0.25, 1.0)
 
 
 func _start_attack_loop() -> void:
@@ -107,25 +157,17 @@ func _start_attack_loop() -> void:
 		if dist > attack_range + 2.5:
 			continue
 
-		_set_glow(Color(1.0, 0.35, 0.08), 2.5)
-		var base_scale: Vector3 = scale
-		var tw := create_tween()
-		tw.tween_property(self, "scale", base_scale * Vector3(1.18, 0.94, 1.18), telegraph_duration)
+		_play_anim(ANIM_ATTACK, 0.12, 1.0)
 		await get_tree().create_timer(telegraph_duration).timeout
 
 		if _is_dead or _is_staggered or player.is_dead:
-			scale = base_scale
-			if not _is_staggered:
-				_restore_material()
 			continue
 
-		_set_glow(Color(1.0, 0.05, 0.12), 4.0)
-		scale = base_scale
 		_resolve_strike_on_player()
 
-		await get_tree().create_timer(0.18).timeout
-		if not _is_staggered:
-			_restore_material()
+		await get_tree().create_timer(0.55).timeout
+		if not _is_staggered and not _is_dead:
+			_play_anim(ANIM_IDLE, 0.25, 1.0)
 
 	_is_attacking_loop = false
 
@@ -171,28 +213,15 @@ func _get_posture_damage_multiplier() -> float:
 	return 1.0 + ratio * max_posture_damage_bonus
 
 
-func _set_glow(color: Color, energy: float) -> void:
-	if mesh == null:
-		return
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = energy
-	mesh.set_surface_override_material(0, mat)
-
-
-func _restore_material() -> void:
-	if mesh == null:
-		return
-	mesh.set_surface_override_material(0, _base_material)
-
-
 func _on_died() -> void:
 	_is_dead = true
 	_end_stagger()
-	_restore_material()
+	_play_anim(ANIM_DEATH, 0.1, 1.0)
 
 
 func _on_respawned() -> void:
 	_is_dead = false
+	_play_anim(ANIM_ARISE, 0.15, 1.0)
+	await get_tree().create_timer(1.4).timeout
+	if not _is_dead and not _is_staggered:
+		_play_anim(ANIM_IDLE, 0.25, 1.0)
