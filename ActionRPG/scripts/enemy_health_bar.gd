@@ -18,6 +18,8 @@ func _ready() -> void:
 		hp_bar.value = health.current_hp
 		health.health_changed.connect(_on_hp_changed)
 		health.died.connect(_on_died)
+		if health.has_signal("respawned"):
+			health.respawned.connect(_on_respawned)
 
 	if posture != null:
 		posture_bar.max_value = posture.max_posture
@@ -52,3 +54,10 @@ func _on_posture_changed(current: float, max_value: float) -> void:
 
 func _on_died() -> void:
 	visible = false
+
+
+func _on_respawned() -> void:
+	visible = true
+	if posture != null:
+		posture.current_posture = 0.0
+		posture_bar.value = 0.0

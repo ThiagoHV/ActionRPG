@@ -123,6 +123,7 @@ shape = SubResource("BoxShape3D_086tt")
 
 [node name="HealthComponent" type="Node" parent="AlvoTeste" unique_id=1317595213]
 script = ExtResource("4_jc5td")
+auto_respawn = true
 
 [node name="PostureComponent" type="Node" parent="AlvoTeste" unique_id=1240924296]
 script = ExtResource("5_gie0u")
