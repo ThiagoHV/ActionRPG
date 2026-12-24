@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://btwjhxe2k6e5u" path="res://scripts/posture_component.gd" id="5_gie0u"]
 [ext_resource type="Script" uid="uid://c5g1fh40gq0yy" path="res://scripts/risk_component.gd" id="5_phv22"]
 [ext_resource type="Script" uid="uid://cedxwfcmlnsft" path="res://scripts/hurtbox_component.gd" id="7_swarl"]
+[ext_resource type="Script" uid="uid://m5dwlhqn5u0i" path="res://scripts/fusion_curse_system.gd" id="9_6eru0"]
 [ext_resource type="Script" uid="uid://bksvmrb3sk413" path="res://scripts/combat_hud.gd" id="9_o7s4x"]
 [ext_resource type="Script" uid="uid://dqxaaatm6f3vk" path="res://scripts/enemy_health_bar.gd" id="9_upt6x"]
 
@@ -106,6 +107,9 @@ script = ExtResource("5_phv22")
 
 [node name="HealthComponent" type="Node" parent="Player" unique_id=1586028104]
 script = ExtResource("4_jc5td")
+
+[node name="FusionCurseSystem" type="Node" parent="Player" unique_id=762077834]
+script = ExtResource("9_6eru0")
 
 [node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 groups=["lock_on_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -8)

@@ -20,6 +20,7 @@ extends CharacterBody3D
 
 @onready var stamina: Node = $StaminaComponent
 @onready var risk: Node = $RiskComponent
+@onready var fusion_curse: Node = get_node_or_null("FusionCurseSystem")
 
 var current_weapon: WeaponData = null
 var is_dodging: bool = false
@@ -30,7 +31,6 @@ var _dodge_direction: Vector3 = Vector3.ZERO
 var _incoming_hit_timer: float = 0.0
 var _parry_timer: float = 0.0
 
-# Contadores da Evolução de Arma v1 (por uso real)
 var _attack_uses: int = 0
 var _parry_uses: int = 0
 var _evolved: bool = false
@@ -56,7 +56,8 @@ func _physics_process(delta: float) -> void:
 		equip_weapon(weapon_heavy)
 
 	if Input.is_action_just_pressed("debug_incoming_hit"):
-		_incoming_hit_timer = perfect_step_window
+		var bonus: float = fusion_curse.get_perfect_step_bonus() if fusion_curse != null else 0.0
+		_incoming_hit_timer = perfect_step_window + bonus
 		print("[TESTE] Ataque chegando! Esquive (Q) ou Parry (Botao Direito)!")
 
 	if _incoming_hit_timer > 0.0:
@@ -78,6 +79,9 @@ func _physics_process(delta: float) -> void:
 	)
 	var direction: Vector3 = _get_camera_relative_direction(input_dir)
 
+	if Input.is_action_just_pressed("fusion_skill") and not is_dodging and fusion_curse != null:
+		fusion_curse.try_cast_fusion(direction)
+
 	if Input.is_action_just_pressed("attack_light") and not is_dodging and not is_attacking:
 		_perform_light_attack()
 
@@ -96,12 +100,15 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			velocity.y = jump_velocity
 
+		var spd_mult: float = fusion_curse.get_speed_multiplier() if fusion_curse != null else 1.0
+		var move_speed: float = speed * spd_mult
+
 		if direction != Vector3.ZERO:
-			velocity.x = direction.x * speed
-			velocity.z = direction.z * speed
+			velocity.x = direction.x * move_speed
+			velocity.z = direction.z * move_speed
 		else:
-			velocity.x = move_toward(velocity.x, 0.0, speed)
-			velocity.z = move_toward(velocity.z, 0.0, speed)
+			velocity.x = move_toward(velocity.x, 0.0, move_speed)
+			velocity.z = move_toward(velocity.z, 0.0, move_speed)
 
 	move_and_slide()
 
@@ -211,8 +218,9 @@ func _try_parry() -> void:
 
 func trigger_perfect_step() -> void:
 	var cost: float = current_weapon.dodge_stamina_cost if current_weapon != null else 20.0
+	var risk_mult: float = fusion_curse.get_risk_gain_multiplier() if fusion_curse != null else 1.0
 	stamina.restore(cost + perfect_step_stamina_gain)
-	risk.add_risk(perfect_step_risk_gain)
+	risk.add_risk(perfect_step_risk_gain * risk_mult)
 	print("PASSO PERFEITO! +", perfect_step_stamina_gain, " Estamina | Risco: ", risk.current_risk, " (", risk.get_damage_multiplier(), "x)")
 	Engine.time_scale = 0.35
 	await get_tree().create_timer(0.12, true, false, true).timeout
@@ -222,8 +230,9 @@ func trigger_perfect_step() -> void:
 func trigger_perfect_parry() -> void:
 	_parry_uses += 1
 	_check_evolution()
+	var risk_mult: float = fusion_curse.get_risk_gain_multiplier() if fusion_curse != null else 1.0
 	stamina.restore(parry_stamina_gain)
-	risk.add_risk(parry_risk_gain)
+	risk.add_risk(parry_risk_gain * risk_mult)
 	print("PARRY PERFEITO! +", parry_stamina_gain, " Estamina | Risco: ", risk.current_risk, " (", risk.get_damage_multiplier(), "x)")
 	Engine.time_scale = 0.05
 	await get_tree().create_timer(0.06, true, false, true).timeout
