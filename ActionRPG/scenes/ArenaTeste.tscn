@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://dikxnmfu02b7h" path="res://scripts/health_component.gd" id="4_jc5td"]
 [ext_resource type="Script" uid="uid://btwjhxe2k6e5u" path="res://scripts/posture_component.gd" id="5_gie0u"]
 [ext_resource type="Script" uid="uid://c5g1fh40gq0yy" path="res://scripts/risk_component.gd" id="5_phv22"]
+[ext_resource type="PackedScene" uid="uid://di8vaisx44r61" path="res://assets/dagger_light.glb" id="7_e5qlj"]
 [ext_resource type="Script" uid="uid://cedxwfcmlnsft" path="res://scripts/hurtbox_component.gd" id="7_swarl"]
 [ext_resource type="Script" uid="uid://m5dwlhqn5u0i" path="res://scripts/fusion_curse_system.gd" id="9_6eru0"]
 [ext_resource type="Script" uid="uid://bksvmrb3sk413" path="res://scripts/combat_hud.gd" id="9_o7s4x"]
@@ -146,16 +147,23 @@ margin = 0.2
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D" unique_id=1351597416]
 
-[node name="HitboxComponent" type="Area3D" parent="Player/CameraPivot" unique_id=2135335412 node_paths=PackedStringArray("risk_component")]
+[node name="HitboxComponent" type="Area3D" parent="Player/CameraPivot" unique_id=2135335412 node_paths=PackedStringArray("risk_component", "weapon_pivot")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.4)
 script = ExtResource("3_swarl")
 risk_component = NodePath("../../RiskComponent")
+weapon_pivot = NodePath("../WeaponPivot")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player/CameraPivot/HitboxComponent" unique_id=1140224905]
 shape = SubResource("BoxShape3D_swarl")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Player/CameraPivot/HitboxComponent" unique_id=1661301126]
+visible = false
 mesh = SubResource("BoxMesh_phv22")
+
+[node name="WeaponPivot" type="Node3D" parent="Player/CameraPivot" unique_id=363111230]
+
+[node name="dagger_light" parent="Player/CameraPivot/WeaponPivot" unique_id=686738243 instance=ExtResource("7_e5qlj")]
+transform = Transform3D(1.4999999, 0, -2.5980763, 0, 3, 0, 2.5980763, 0, 1.4999999, 1.25, -0.5, -0.22)
 
 [node name="StaminaComponent" type="Node" parent="Player" unique_id=2101364155]
 script = ExtResource("3_086tt")
