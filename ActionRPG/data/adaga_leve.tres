@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://ca4mret7d5516"]
+
+[ext_resource type="Script" uid="uid://com8limg7mcuv" path="res://scripts/weapon_data.gd" id="1_wg4r4"]
+
+[resource]
+script = ExtResource("1_wg4r4")
+weapon_name = "Adaga Leve"
+blade_scale = Vector3(0.7, 1, 0.75)
+metadata/_custom_type_script = "uid://com8limg7mcuv"
