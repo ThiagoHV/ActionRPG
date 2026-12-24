@@ -10,6 +10,8 @@ extends CharacterBody3D
 
 @export var weapon_light: WeaponData
 @export var weapon_heavy: WeaponData
+@export var model_light: Node3D   # arraste dagger_light aqui!
+@export var model_heavy: Node3D   # arraste greatsword_heavy aqui!
 
 @export var perfect_step_window: float = 0.16
 @export var perfect_step_stamina_gain: float = 18.0
@@ -146,7 +148,6 @@ func _on_died() -> void:
 	if risk != null:
 		risk.reset_risk()
 
-	# Visual de morte (escurece e tomba o cubo)
 	if mesh != null:
 		mesh.rotation_degrees.z = 90.0
 		var mat := StandardMaterial3D.new()
@@ -184,12 +185,21 @@ func _respawn() -> void:
 
 func equip_weapon(weapon: WeaponData) -> void:
 	current_weapon = weapon
+
+	# Troca visível do modelo 3D na mão do jogador!
+	var is_heavy: bool = (weapon == weapon_heavy)
+	if model_light != null:
+		model_light.visible = not is_heavy
+	if model_heavy != null:
+		model_heavy.visible = is_heavy
+
 	if hitbox == null:
 		return
 
 	hitbox.damage = weapon.damage
 	hitbox.posture_damage = weapon.posture_damage * _posture_bonus_mult
 	hitbox.scale = weapon.blade_scale
+	hitbox.slash_duration = weapon.attack_duration
 	_apply_blade_color(weapon.blade_color if not _evolved else _get_evolution_color())
 	print("[ARMA] ", weapon.weapon_name, " | Dano: ", hitbox.damage, " | Postura: ", hitbox.posture_damage)
 

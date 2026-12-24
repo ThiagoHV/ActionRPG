@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://c5g1fh40gq0yy" path="res://scripts/risk_component.gd" id="5_phv22"]
 [ext_resource type="PackedScene" uid="uid://di8vaisx44r61" path="res://assets/dagger_light.glb" id="7_e5qlj"]
 [ext_resource type="Script" uid="uid://cedxwfcmlnsft" path="res://scripts/hurtbox_component.gd" id="7_swarl"]
+[ext_resource type="PackedScene" uid="uid://cxl05rs7f4pd3" path="res://assets/greatsword_heavy.glb" id="8_53tnl"]
 [ext_resource type="Script" uid="uid://m5dwlhqn5u0i" path="res://scripts/fusion_curse_system.gd" id="9_6eru0"]
 [ext_resource type="Script" uid="uid://bksvmrb3sk413" path="res://scripts/combat_hud.gd" id="9_o7s4x"]
 [ext_resource type="Script" uid="uid://dqxaaatm6f3vk" path="res://scripts/enemy_health_bar.gd" id="9_upt6x"]
@@ -120,7 +121,7 @@ light_color = Color(1, 0.8235294, 0.61960787, 1)
 light_energy = 1.35
 shadow_enabled = true
 
-[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot", "stamina_bar", "hitbox")]
+[node name="Player" type="CharacterBody3D" parent="." unique_id=578158616 node_paths=PackedStringArray("camera_pivot", "stamina_bar", "hitbox", "model_light", "model_heavy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
 script = ExtResource("1_4fr1i")
 camera_pivot = NodePath("CameraPivot")
@@ -128,6 +129,8 @@ stamina_bar = NodePath("../CanvasLayer/StaminaBar")
 hitbox = NodePath("CameraPivot/HitboxComponent")
 weapon_light = ExtResource("2_nfky7")
 weapon_heavy = ExtResource("3_6eru0")
+model_light = NodePath("CameraPivot/WeaponPivot/dagger_light")
+model_heavy = NodePath("CameraPivot/WeaponPivot/greatsword_heavy")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Player" unique_id=2075598211]
 mesh = SubResource("BoxMesh_4fr1i")
@@ -163,7 +166,10 @@ mesh = SubResource("BoxMesh_phv22")
 [node name="WeaponPivot" type="Node3D" parent="Player/CameraPivot" unique_id=363111230]
 
 [node name="dagger_light" parent="Player/CameraPivot/WeaponPivot" unique_id=686738243 instance=ExtResource("7_e5qlj")]
-transform = Transform3D(1.4999999, 0, -2.5980763, 0, 3, 0, 2.5980763, 0, 1.4999999, 1.25, -0.5, -0.22)
+transform = Transform3D(0.99999994, 0, -1.7320509, 0, 2, 0, 1.7320509, 0, 0.99999994, 1.25, -0.5, -0.22)
+
+[node name="greatsword_heavy" parent="Player/CameraPivot/WeaponPivot" unique_id=2093268067 instance=ExtResource("8_53tnl")]
+transform = Transform3D(0.60999995, 0, -1.0565511, 0, 1.22, 0, 1.0565511, 0, 0.60999995, 1.25, -0.5, -0.22)
 
 [node name="StaminaComponent" type="Node" parent="Player" unique_id=2101364155]
 script = ExtResource("3_086tt")
