@@ -17,7 +17,10 @@
 [ext_resource type="Script" uid="uid://bksvmrb3sk413" path="res://scripts/combat_hud.gd" id="9_o7s4x"]
 [ext_resource type="Script" uid="uid://dqxaaatm6f3vk" path="res://scripts/enemy_health_bar.gd" id="9_upt6x"]
 [ext_resource type="Script" uid="uid://bxeasx5bgveea" path="res://scripts/training_dummy_attacker.gd" id="10_gh48j"]
+[ext_resource type="PackedScene" uid="uid://cmuuivmncq2t4" path="res://assets/player/knight_player.glb" id="13_n6bnc"]
+[ext_resource type="PackedScene" uid="uid://57npeet2uy0d" path="res://assets/player/knight_rigged.fbx" id="14_hu8r5"]
 [ext_resource type="Script" uid="uid://caico006pyilu" path="res://scripts/save_manager.gd" id="14_xknpk"]
+[ext_resource type="Script" uid="uid://b8n701e5mq2e5" path="res://scripts/player_animator.gd" id="15_u8ah0"]
 [ext_resource type="PackedScene" path="res://assets/SkeletonGuardian.scn" id="17_d6cko"]
 [ext_resource type="Script" uid="uid://svepng5bjf5v" path="res://scripts/sfx_manager.gd" id="20_x6f5v"]
 [ext_resource type="AudioStream" uid="uid://cscra1kvajcew" path="res://assets/audio/LightSwing.mp3" id="21_f6jg6"]
@@ -153,10 +156,11 @@ hitbox = NodePath("CameraPivot/HitboxComponent")
 sfx_manager = NodePath("../SFXManager")
 weapon_light = ExtResource("2_nfky7")
 weapon_heavy = ExtResource("3_6eru0")
-model_light = NodePath("CameraPivot/WeaponPivot/dagger_light")
-model_heavy = NodePath("CameraPivot/WeaponPivot/greatsword_heavy")
+model_light = NodePath("knight_rigged/Skeleton3D/BoneAttachment3D/WeaponPivot/dagger_light")
+model_heavy = NodePath("knight_rigged/Skeleton3D/BoneAttachment3D/WeaponPivot/greatsword_heavy")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Player" unique_id=2075598211]
+visible = false
 mesh = SubResource("BoxMesh_4fr1i")
 surface_material_override/0 = SubResource("ShaderMaterial_x6f5v")
 
@@ -178,7 +182,7 @@ margin = 0.2
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.4)
 script = ExtResource("3_swarl")
 risk_component = NodePath("../../RiskComponent")
-weapon_pivot = NodePath("../WeaponPivot")
+weapon_pivot = NodePath("../../knight_rigged/Skeleton3D/BoneAttachment3D/WeaponPivot")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player/CameraPivot/HitboxComponent" unique_id=1140224905]
 shape = SubResource("BoxShape3D_swarl")
@@ -186,14 +190,6 @@ shape = SubResource("BoxShape3D_swarl")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Player/CameraPivot/HitboxComponent" unique_id=1661301126]
 visible = false
 mesh = SubResource("BoxMesh_phv22")
-
-[node name="WeaponPivot" type="Node3D" parent="Player/CameraPivot" unique_id=363111230]
-
-[node name="dagger_light" parent="Player/CameraPivot/WeaponPivot" unique_id=686738243 instance=ExtResource("7_e5qlj")]
-transform = Transform3D(0.99999994, 0, -1.7320509, 0, 2, 0, 1.7320509, 0, 0.99999994, 1.25, -0.5, -0.22)
-
-[node name="greatsword_heavy" parent="Player/CameraPivot/WeaponPivot" unique_id=2093268067 instance=ExtResource("8_53tnl")]
-transform = Transform3D(0.60999995, 0, -1.0565511, 0, 1.22, 0, 1.0565511, 0, 0.60999995, 1.25, -0.5, -0.22)
 
 [node name="StaminaComponent" type="Node" parent="Player" unique_id=2101364155]
 script = ExtResource("3_086tt")
@@ -206,6 +202,27 @@ script = ExtResource("4_jc5td")
 
 [node name="FusionCurseSystem" type="Node" parent="Player" unique_id=762077834]
 script = ExtResource("9_6eru0")
+
+[node name="knight_player" parent="Player" unique_id=716719630 instance=ExtResource("13_n6bnc")]
+transform = Transform3D(-4, 0, -3.496911e-07, 0, 4, 0, 3.496911e-07, 0, -4, 0, 0, 0)
+visible = false
+
+[node name="knight_rigged" parent="Player" unique_id=1320357197 instance=ExtResource("14_hu8r5")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+script = ExtResource("15_u8ah0")
+
+[node name="BoneAttachment3D" type="BoneAttachment3D" parent="Player/knight_rigged/Skeleton3D" parent_id_path=PackedInt32Array(1320357197, 1964959668) index="1" unique_id=435756493]
+bone_name = "mixamorig_RightHand"
+bone_idx = 26
+
+[node name="WeaponPivot" type="Node3D" parent="Player/knight_rigged/Skeleton3D/BoneAttachment3D" unique_id=363111230]
+transform = Transform3D(0.17364812, 0.98480797, 3.8213718e-15, -4.3047315e-08, 7.590406e-09, -1.0000002, -0.98480785, 0.17364815, 4.37114e-08, 0.5, 0.1, 1.5)
+
+[node name="dagger_light" parent="Player/knight_rigged/Skeleton3D/BoneAttachment3D/WeaponPivot" unique_id=686738243 instance=ExtResource("7_e5qlj")]
+transform = Transform3D(0.99999994, 0, -1.7320509, 0, 2, 0, 1.7320509, 0, 0.99999994, 1.25, -0.5, -0.22)
+
+[node name="greatsword_heavy" parent="Player/knight_rigged/Skeleton3D/BoneAttachment3D/WeaponPivot" unique_id=2093268067 instance=ExtResource("8_53tnl")]
+transform = Transform3D(0.60999995, 0, -1.0565511, 0, 1.22, 0, 1.0565511, 0, 0.60999995, 1.25, -0.5, -0.22)
 
 [node name="AlvoTeste" type="StaticBody3D" parent="." unique_id=1763295245 node_paths=PackedStringArray("player") groups=["lock_on_targets"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -8)
@@ -336,3 +353,6 @@ sfx_weapon_swap = ExtResource("39_jhnjk")
 sfx_save = ExtResource("40_g28lv")
 sfx_load = ExtResource("41_1jtms")
 master_volume_db = -15.0
+
+[editable path="Player/knight_player"]
+[editable path="Player/knight_rigged"]
