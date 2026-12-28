@@ -777,15 +777,51 @@ class TitanBoss extends Node3D:
 	var _use_custom_model: bool = false
 	var _arena_radius: float = 24.5
 	var _sfx_hit: AudioStream = null
+	var _sfx_roar: AudioStream = null
+	var _sfx_whoosh: AudioStream = null
+	var _rock_mesh: ArrayMesh = null
 
 	var _ai_started: bool = false
 
 	func _ready() -> void:
 		add_to_group("titan_boss")
 		_sfx_hit = load("res://assets/audio/HeavyHit.mp3") as AudioStream if ResourceLoader.exists("res://assets/audio/HeavyHit.mp3") else null
+		_sfx_roar = load("res://assets/audio/CursedOn1.mp3") as AudioStream if ResourceLoader.exists("res://assets/audio/CursedOn1.mp3") else _sfx_hit
+		_sfx_whoosh = load("res://assets/audio/HeavySwing.mp3") as AudioStream if ResourceLoader.exists("res://assets/audio/HeavySwing.mp3") else null
+		_rock_mesh = _make_jagged_rock_mesh(0.95)
 		_build_visual()
 		emit_signal("hp_changed", hp, max_hp)
 		emit_signal("posture_changed", posture, max_posture)
+
+	func _make_jagged_rock_mesh(base_radius: float) -> ArrayMesh:
+		# Rocha low-poly facetada e irregular (zero bola lisa!)
+		var sph := SphereMesh.new()
+		sph.radius = base_radius
+		sph.height = base_radius * 1.9
+		sph.radial_segments = 7
+		sph.rings = 5
+		var st := SurfaceTool.new()
+		st.create_from(sph, 0)
+		var tmp := st.commit()
+		var mdt := MeshDataTool.new()
+		mdt.create_from_surface(tmp, 0)
+		var noise := FastNoiseLite.new()
+		noise.seed = 42
+		noise.frequency = 1.65
+		for i in range(mdt.get_vertex_count()):
+			var v := mdt.get_vertex(i)
+			var n_val: float = noise.get_noise_3dv(v * 1.4)
+			var disp: float = 0.78 + abs(n_val) * 0.52
+			mdt.set_vertex(i, v * disp)
+		var flat_st := SurfaceTool.new()
+		flat_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		flat_st.set_smooth_group(-1)
+		for f in range(mdt.get_face_count()):
+			for k in range(3):
+				var vi: int = mdt.get_face_vertex(f, k)
+				flat_st.add_vertex(mdt.get_vertex(vi))
+		flat_st.generate_normals()
+		return flat_st.commit()
 
 	func start_ai() -> void:
 		if _ai_started:
@@ -986,7 +1022,7 @@ class TitanBoss extends Node3D:
 		if is_dead:
 			return
 		_shake(0.85)
-		_play_sfx(_sfx_hit, 2.5)
+		_play_sfx_pitched(_sfx_roar, 3.2, 0.56)
 		_spawn_shockwave_ring(global_position, blast_radius, ring_col)
 		_spawn_sparks(global_position + Vector3(0.0, 3.5, 0.0), ring_col, 24)
 		if player != null and not player.is_dead:
@@ -1230,18 +1266,12 @@ class TitanBoss extends Node3D:
 
 	func _fire_curved_boulder(origin: Vector3, start_angle: float, max_radius: float, radial_speed: float, curve_rate: float) -> void:
 		var rock := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.85
-		sm.height = 1.7
-		sm.radial_segments = 8
-		sm.rings = 6
-		rock.mesh = sm
+		rock.mesh = _rock_mesh
+		rock.scale = Vector3(0.92, 0.84, 1.04)
 		var rm := StandardMaterial3D.new()
-		rm.albedo_color = Color(0.36, 0.30, 0.26)
-		rm.roughness = 0.85
-		rm.emission_enabled = true
-		rm.emission = Color(1.0, 0.48, 0.14)
-		rm.emission_energy_multiplier = 2.2
+		rm.albedo_color = Color(0.44, 0.43, 0.42)
+		rm.roughness = 0.96
+		rm.metallic = 0.04
 		rock.material_override = rm
 		get_parent().add_child(rock)
 		rock.global_position = origin
@@ -1261,12 +1291,12 @@ class TitanBoss extends Node3D:
 				var d: float = Vector2(player.global_position.x - rock.global_position.x, player.global_position.z - rock.global_position.z).length()
 				if d <= 1.55:
 					hit_done = true
-					_spawn_sparks(rock.global_position, Color(1.0, 0.52, 0.18), 10)
+					_spawn_sparks(rock.global_position, Color(0.62, 0.61, 0.59), 10)
 					player.receive_boss_attack(1.0, self)
 					break
 			await get_tree().process_frame
 		if is_instance_valid(rock):
-			_spawn_sparks(rock.global_position, Color(1.0, 0.45, 0.16), 5)
+			_spawn_sparks(rock.global_position, Color(0.52, 0.51, 0.49), 5)
 			rock.queue_free()
 
 	func _attack_cataclysm(spd: float) -> void:
@@ -1486,8 +1516,8 @@ class TitanBoss extends Node3D:
 		_shake(0.45)
 		_play_sfx(_sfx_hit, 1.8)
 		for p in spots:
-			_spawn_shockwave_ring(p, 2.7, Color(1.0, 0.30, 0.20))
-			_spawn_sparks(p + Vector3(0.0, 0.9, 0.0), Color(1.0, 0.55, 0.20), 5)
+			_spawn_shockwave_ring(p, 2.7, Color(0.68, 0.66, 0.63))
+			_spawn_sparks(p + Vector3(0.0, 0.9, 0.0), Color(0.58, 0.57, 0.55), 5)
 			if player != null and not player.is_dead:
 				var d: float = Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
 				if d <= 2.6:
@@ -1495,23 +1525,22 @@ class TitanBoss extends Node3D:
 		await get_tree().create_timer(0.30).timeout
 
 	func _spawn_falling_meteor(target_pos: Vector3, dur: float) -> void:
+		_play_sfx_pitched(_sfx_whoosh, -1.0, randf_range(0.48, 0.60))
 		var rock := MeshInstance3D.new()
-		var sp := SphereMesh.new()
-		sp.radius = 0.72
-		sp.height = 1.44
-		rock.mesh = sp
+		rock.mesh = _rock_mesh
+		rock.scale = Vector3(0.95, 1.15, 0.88)
 		var rm := StandardMaterial3D.new()
-		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		rm.albedo_color = Color(1.0, 0.42, 0.14)
-		rm.emission_enabled = true
-		rm.emission = Color(1.0, 0.32, 0.08)
-		rm.emission_energy_multiplier = 3.2
+		rm.albedo_color = Color(0.38, 0.37, 0.36)
+		rm.roughness = 0.96
+		rm.metallic = 0.05
 		rock.material_override = rm
 		get_parent().add_child(rock)
-		rock.global_position = Vector3(target_pos.x, 18.0, target_pos.z)
+		rock.global_position = Vector3(target_pos.x, 20.0, target_pos.z)
 		var tw := get_tree().create_tween()
+		tw.set_parallel(true)
 		tw.tween_property(rock, "global_position:y", 0.9, dur)
-		tw.tween_callback(rock.queue_free)
+		tw.tween_property(rock, "rotation", Vector3(randf() * 6.0, randf() * 6.0, randf() * 6.0), dur)
+		tw.chain().tween_callback(rock.queue_free)
 
 	func _attack_beam(spd: float) -> void:
 		if player == null:
@@ -1556,7 +1585,7 @@ class TitanBoss extends Node3D:
 			_shake(0.42)
 			_play_sfx(_sfx_hit, 1.8)
 			var spawn_pos := global_position + dir * 1.4 + Vector3(0.0, 1.6, 0.0)
-			_spawn_sparks(spawn_pos, Color(1.0, 0.62, 0.25), 8)
+			_spawn_sparks(spawn_pos, Color(0.60, 0.59, 0.57), 8)
 			for i in range(dirs.size()):
 				var d: Vector3 = dirs[i]
 				if i == dirs.size() - 1 and v == volleys - 1:
@@ -1568,19 +1597,14 @@ class TitanBoss extends Node3D:
 		await get_tree().create_timer(0.18).timeout
 
 	func _fire_boulder_projectile(origin: Vector3, dir: Vector3, max_dist: float, speed: float) -> void:
+		_play_sfx_pitched(_sfx_whoosh, -2.5, randf_range(0.62, 0.78))
 		var rock := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.95
-		sm.height = 1.9
-		sm.radial_segments = 8
-		sm.rings = 6
-		rock.mesh = sm
+		rock.mesh = _rock_mesh
+		rock.scale = Vector3(1.08, 0.94, 1.02)
 		var rm := StandardMaterial3D.new()
-		rm.albedo_color = Color(0.36, 0.30, 0.26)
-		rm.roughness = 0.85
-		rm.emission_enabled = true
-		rm.emission = Color(1.0, 0.42, 0.14)
-		rm.emission_energy_multiplier = 1.8
+		rm.albedo_color = Color(0.42, 0.41, 0.40)
+		rm.roughness = 0.96
+		rm.metallic = 0.04
 		rock.material_override = rm
 		get_parent().add_child(rock)
 		rock.global_position = origin
@@ -1598,12 +1622,12 @@ class TitanBoss extends Node3D:
 				var d: float = Vector2(player.global_position.x - rock.global_position.x, player.global_position.z - rock.global_position.z).length()
 				if d <= 1.65:
 					hit_done = true
-					_spawn_sparks(rock.global_position, Color(1.0, 0.52, 0.18), 10)
+					_spawn_sparks(rock.global_position, Color(0.62, 0.61, 0.59), 10)
 					player.receive_boss_attack(1.0, self)
 					break
 			await get_tree().process_frame
 		if is_instance_valid(rock):
-			_spawn_sparks(rock.global_position, Color(1.0, 0.45, 0.16), 6)
+			_spawn_sparks(rock.global_position, Color(0.52, 0.51, 0.49), 6)
 			rock.queue_free()
 
 	func _attack_charge(spd: float) -> void:
@@ -1763,12 +1787,16 @@ class TitanBoss extends Node3D:
 			cam.add_shake(amount)
 
 	func _play_sfx(stream: AudioStream, vol_offset_db: float) -> void:
+		_play_sfx_pitched(stream, vol_offset_db, randf_range(0.92, 1.06))
+
+	func _play_sfx_pitched(stream: AudioStream, vol_offset_db: float, pitch: float) -> void:
 		if stream == null:
 			return
 		var base_db: float = player.master_volume_db if (player != null and "master_volume_db" in player) else -15.0
 		var p := AudioStreamPlayer.new()
 		p.stream = stream
 		p.volume_db = base_db + vol_offset_db
+		p.pitch_scale = pitch
 		add_child(p)
 		p.play()
 		p.finished.connect(p.queue_free)

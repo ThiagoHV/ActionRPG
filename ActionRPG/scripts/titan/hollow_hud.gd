@@ -32,6 +32,12 @@ var banner_color: Color = Color(1.0, 0.88, 0.55)
 var _display_boss_hp: float = 620.0
 var _display_stamina: float = 100.0
 var _pulse: float = 0.0
+var _curse_blend: float = 0.0
+var _curse_prev: bool = false
+var _curse_flash: float = 0.0
+var _curse_ring: float = 1.0
+var _curse_off_flash: float = 0.0
+var _low_hp_blend: float = 0.0
 
 
 func _ready() -> void:
@@ -43,6 +49,22 @@ func _process(delta: float) -> void:
 	_pulse += delta * 3.4
 	_display_boss_hp = lerpf(_display_boss_hp, boss_hp, clamp(6.0 * delta, 0.0, 1.0))
 	_display_stamina = lerpf(_display_stamina, stamina, clamp(12.0 * delta, 0.0, 1.0))
+	if curse_active != _curse_prev:
+		if curse_active:
+			_curse_flash = 1.0
+			_curse_ring = 0.0
+		else:
+			_curse_off_flash = 0.65
+		_curse_prev = curse_active
+	var target_blend: float = 1.0 if curse_active else 0.0
+	var blend_speed: float = 4.6 if curse_active else 3.2
+	_curse_blend = lerpf(_curse_blend, target_blend, clamp(blend_speed * delta, 0.0, 1.0))
+	_curse_flash = max(0.0, _curse_flash - delta * 2.4)
+	_curse_off_flash = max(0.0, _curse_off_flash - delta * 2.6)
+	if _curse_ring < 1.0:
+		_curse_ring = min(1.0, _curse_ring + delta * 1.8)
+	var low_target: float = 1.0 if (not show_title and player_hp > 0.0 and player_hp <= 1.0) else 0.0
+	_low_hp_blend = lerpf(_low_hp_blend, low_target, clamp(4.0 * delta, 0.0, 1.0))
 	queue_redraw()
 
 
@@ -82,7 +104,16 @@ func _draw() -> void:
 			draw_string(font, Vector2(0.0, cy + 98.0), rec_txt, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 12, Color(0.95, 0.84, 0.48, 0.65))
 		return
 
-	var accent: Color = Color(1.0, 0.24, 0.30) if curse_active else (Color(0.30, 0.92, 1.0) if fusion_cd <= 0.05 else Color(0.40, 0.54, 0.72))
+	var normal_accent: Color = Color(0.30, 0.92, 1.0) if fusion_cd <= 0.05 else Color(0.40, 0.54, 0.72)
+	var accent: Color = normal_accent.lerp(Color(0.76, 0.24, 1.0), _curse_blend)
+
+	# 1) Pouca vida (1 máscara): vinheta carmesim com batimento cardíaco!
+	if _low_hp_blend > 0.005:
+		_draw_low_hp_vignette(vp)
+
+	# 2) Maldição (M): aura abissal violeta-sombria suave (bem diferente de pouca vida!)
+	if _curse_blend > 0.005 or _curse_flash > 0.005 or _curse_off_flash > 0.005:
+		_draw_curse_vignette(vp)
 
 	# =========================================================
 	# 1. ORBE DE ALMA (Soul Vessel estilo Hollow Knight)
@@ -90,6 +121,12 @@ func _draw() -> void:
 	var orb_c := Vector2(66.0, 62.0)
 	var orb_r: float = 33.0
 	var fill_r: float = clamp(1.0 - (fusion_cd / max(fusion_max, 0.01)), 0.0, 1.0)
+
+	# Onda de expansão violeta ao ativar a Maldição
+	if _curse_ring < 1.0:
+		var er: float = orb_r + _curse_ring * 155.0
+		var ea: float = (1.0 - _curse_ring) * (1.0 - _curse_ring) * 0.85
+		draw_arc(orb_c, er, 0.0, TAU, 56, Color(0.76, 0.26, 1.0, ea), 2.8 * (1.0 - _curse_ring * 0.5), true)
 
 	draw_circle(orb_c + Vector2(0.0, 3.0), orb_r + 11.0, Color(0.0, 0.0, 0.0, 0.45))
 	draw_circle(orb_c, orb_r + 2.0, dark)
@@ -162,10 +199,11 @@ func _draw() -> void:
 		var r_txt: String = "OVERDRIVE 2.5x" if risk_mult >= 2.5 else "%.2fx" % risk_mult
 		draw_string(font, Vector2(126.0, 122.0), r_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, r_col)
 
-	if curse_active:
+	if _curse_blend > 0.02:
 		var cp := Vector2(36.0, 142.0)
-		_draw_diamond(cp + Vector2(5.0, -4.0), 4.5, Color(1.0, 0.22, 0.28, 0.80 + 0.20 * sin(_pulse)))
-		draw_string(font, cp + Vector2(15.0, 0.0), "MALDICAO", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.34, 0.38))
+		var pulse_a: float = _curse_blend * (0.78 + 0.22 * sin(_pulse))
+		_draw_diamond(cp + Vector2(5.0, -4.0), 4.5, Color(0.76, 0.24, 1.0, pulse_a))
+		draw_string(font, cp + Vector2(15.0, 0.0), "MALDICAO", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.82, 0.44, 1.0, _curse_blend))
 
 	# =========================================================
 	# 6. BARRA DO CHEFE
@@ -209,6 +247,71 @@ func _draw() -> void:
 			draw_string(font, Vector2(0.0, top + 104.0), banner_sub, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 14, Color(0.95, 0.94, 0.89, 0.88))
 		if is_new_record:
 			draw_string(font, Vector2(0.0, top + 128.0), "✦ NOVO RECORDE ✦", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 13, Color(1.0, 0.84, 0.30))
+
+
+func _draw_low_hp_vignette(vp: Vector2) -> void:
+	# Batimento cardíaco duplo (tum-tum) — exclusivo para 1 de vida!
+	var beat_phase: float = fmod(_pulse * 0.46, 1.0)
+	var beat: float = 0.0
+	if beat_phase < 0.14:
+		beat = sin((beat_phase / 0.14) * PI)
+	elif beat_phase >= 0.20 and beat_phase < 0.36:
+		beat = sin(((beat_phase - 0.20) / 0.16) * PI) * 0.55
+
+	var edge_a: float = _low_hp_blend * (0.38 + 0.14 * beat)
+	var edge_col := Color(0.36, 0.01, 0.04, clamp(edge_a, 0.0, 0.72))
+	var glow_col := Color(0.80, 0.06, 0.10, clamp(edge_a * 0.55, 0.0, 0.48))
+	var clear_col := Color(0.55, 0.02, 0.06, 0.0)
+
+	var d_y: float = vp.y * (0.20 + 0.06 * beat)
+	var d_x: float = vp.x * (0.16 + 0.05 * beat)
+	_draw_gradient_frame(vp, d_x, d_y, edge_col, glow_col, clear_col)
+
+
+func _draw_curse_vignette(vp: Vector2) -> void:
+	# Névoa abissal violeta-sombria com respiração lenta (sem cara de "pouca vida")
+	var sway: float = 0.5 + 0.5 * sin(_pulse * 0.48)
+	var edge_a: float = _curse_blend * (0.34 + 0.08 * sway) + _curse_flash * 0.26
+	var edge_col := Color(0.10, 0.01, 0.18, clamp(edge_a, 0.0, 0.68))
+	var glow_col := Color(0.50, 0.08, 0.72, clamp(edge_a * 0.46, 0.0, 0.36))
+	var clear_col := Color(0.24, 0.02, 0.36, 0.0)
+
+	var d_y: float = vp.y * (0.16 + 0.03 * sway + 0.05 * _curse_flash)
+	var d_x: float = vp.x * (0.13 + 0.025 * sway + 0.04 * _curse_flash)
+	_draw_gradient_frame(vp, d_x, d_y, edge_col, glow_col, clear_col)
+
+	# Flash rápido ao ATIVAR (violeta) / DESATIVAR (ciano claro)
+	if _curse_flash > 0.005:
+		draw_rect(Rect2(0.0, 0.0, vp.x, vp.y), Color(0.46, 0.08, 0.72, _curse_flash * 0.22), true)
+	if _curse_off_flash > 0.005:
+		draw_rect(Rect2(0.0, 0.0, vp.x, vp.y), Color(0.75, 0.94, 1.0, _curse_off_flash * 0.10), true)
+
+
+func _draw_gradient_frame(vp: Vector2, d_x: float, d_y: float, edge_col: Color, glow_col: Color, clear_col: Color) -> void:
+	var tl := Vector2(0.0, 0.0)
+	var tr := Vector2(vp.x, 0.0)
+	var br := Vector2(vp.x, vp.y)
+	var bl := Vector2(0.0, vp.y)
+	var itl := Vector2(d_x, d_y)
+	var itr := Vector2(vp.x - d_x, d_y)
+	var ibr := Vector2(vp.x - d_x, vp.y - d_y)
+	var ibl := Vector2(d_x, vp.y - d_y)
+
+	draw_polygon(PackedVector2Array([tl, tr, itr, itl]), PackedColorArray([edge_col, edge_col, clear_col, clear_col]))
+	draw_polygon(PackedVector2Array([bl, br, ibr, ibl]), PackedColorArray([edge_col, edge_col, clear_col, clear_col]))
+	draw_polygon(PackedVector2Array([tl, bl, ibl, itl]), PackedColorArray([edge_col, edge_col, clear_col, clear_col]))
+	draw_polygon(PackedVector2Array([tr, br, ibr, itr]), PackedColorArray([edge_col, edge_col, clear_col, clear_col]))
+
+	var g_dy: float = d_y * 0.48
+	var g_dx: float = d_x * 0.48
+	var gtl := Vector2(g_dx, g_dy)
+	var gtr := Vector2(vp.x - g_dx, g_dy)
+	var gbr := Vector2(vp.x - g_dx, vp.y - g_dy)
+	var gbl := Vector2(g_dx, vp.y - g_dy)
+	draw_polygon(PackedVector2Array([tl, tr, gtr, gtl]), PackedColorArray([glow_col, glow_col, clear_col, clear_col]))
+	draw_polygon(PackedVector2Array([bl, br, gbr, gbl]), PackedColorArray([glow_col, glow_col, clear_col, clear_col]))
+	draw_polygon(PackedVector2Array([tl, bl, gbl, gtl]), PackedColorArray([glow_col, glow_col, clear_col, clear_col]))
+	draw_polygon(PackedVector2Array([tr, br, gbr, gtr]), PackedColorArray([glow_col, glow_col, clear_col, clear_col]))
 
 
 func _draw_mask(c: Vector2, filled: bool, ivory: Color, dim: Color, dark: Color) -> void:
