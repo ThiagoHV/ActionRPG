@@ -10,6 +10,10 @@ var _boss: Node3D = null
 var _boss_hp_bar: ProgressBar = null
 var _boss_phase_label: Label = null
 var _player_hp_label: Label = null
+var _stamina_bar: ProgressBar = null
+var _risk_label: Label = null
+var _risk_bar: ProgressBar = null
+var _status_label: Label = null
 var _banner_label: Label = null
 
 
@@ -121,15 +125,16 @@ func _setup_player_visual() -> void:
 	visual.add_child(body)
 
 	var visor := MeshInstance3D.new()
+	visor.name = "Visor"
 	var v_box := BoxMesh.new()
 	v_box.size = Vector3(0.58, 0.15, 0.25)
 	visor.mesh = v_box
 	visor.position = Vector3(0.0, 1.34, -0.35)
 	var v_mat := StandardMaterial3D.new()
 	v_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	v_mat.albedo_color = Color(0.35, 0.95, 1.0)
+	v_mat.albedo_color = Color(0.28, 0.92, 1.0)
 	v_mat.emission_enabled = true
-	v_mat.emission = Color(0.25, 0.9, 1.0)
+	v_mat.emission = Color(0.28, 0.92, 1.0)
 	v_mat.emission_energy_multiplier = 3.2
 	visor.material_override = v_mat
 	visual.add_child(visor)
@@ -146,17 +151,17 @@ func _setup_player_visual() -> void:
 	cape.material_override = c_mat
 	visual.add_child(cape)
 
-	# Lâmina de energia presa na lateral direita
 	var blade := MeshInstance3D.new()
+	blade.name = "Blade"
 	var b_box := BoxMesh.new()
 	b_box.size = Vector3(0.12, 0.18, 1.65)
 	blade.mesh = b_box
 	blade.position = Vector3(0.62, 0.95, -0.65)
 	var b_mat := StandardMaterial3D.new()
 	b_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	b_mat.albedo_color = Color(0.78, 0.96, 1.0)
+	b_mat.albedo_color = Color(0.28, 0.92, 1.0)
 	b_mat.emission_enabled = true
-	b_mat.emission = Color(0.30, 0.88, 1.0)
+	b_mat.emission = Color(0.28, 0.92, 1.0)
 	b_mat.emission_energy_multiplier = 2.6
 	blade.material_override = b_mat
 	visual.add_child(blade)
@@ -180,6 +185,8 @@ func _spawn_boss() -> void:
 	if player != null:
 		player.player_hp_changed.connect(_on_player_hp_changed)
 		player.player_died.connect(_on_player_died)
+		if player.has_signal("combat_state_changed"):
+			player.combat_state_changed.connect(_on_combat_state_changed)
 
 
 func _setup_hud() -> void:
@@ -187,19 +194,71 @@ func _setup_hud() -> void:
 	add_child(layer)
 
 	_player_hp_label = Label.new()
-	_player_hp_label.position = Vector2(28, 22)
+	_player_hp_label.position = Vector2(28, 18)
 	_player_hp_label.add_theme_font_size_override("font_size", 28)
 	_player_hp_label.add_theme_color_override("font_color", Color(0.35, 0.95, 1.0))
 	layer.add_child(_player_hp_label)
-	if player != null:
-		_on_player_hp_changed(player.hp, player.max_hp)
+
+	# Barra de Estamina (verde)
+	_stamina_bar = ProgressBar.new()
+	_stamina_bar.position = Vector2(28, 56)
+	_stamina_bar.size = Vector2(210, 10)
+	_stamina_bar.max_value = 100.0
+	_stamina_bar.value = 100.0
+	_stamina_bar.show_percentage = false
+	var s_bg := StyleBoxFlat.new()
+	s_bg.bg_color = Color(0.08, 0.08, 0.12, 0.85)
+	var s_fg := StyleBoxFlat.new()
+	s_fg.bg_color = Color(0.22, 0.86, 0.48)
+	_stamina_bar.add_theme_stylebox_override("background", s_bg)
+	_stamina_bar.add_theme_stylebox_override("fill", s_fg)
+	layer.add_child(_stamina_bar)
+
+	# Barra de Risco / Overdrive (dourada)
+	_risk_bar = ProgressBar.new()
+	_risk_bar.position = Vector2(28, 72)
+	_risk_bar.size = Vector2(210, 10)
+	_risk_bar.max_value = 100.0
+	_risk_bar.show_percentage = false
+	var r_bg := StyleBoxFlat.new()
+	r_bg.bg_color = Color(0.08, 0.08, 0.12, 0.85)
+	var r_fg := StyleBoxFlat.new()
+	r_fg.bg_color = Color(1.0, 0.72, 0.18)
+	_risk_bar.add_theme_stylebox_override("background", r_bg)
+	_risk_bar.add_theme_stylebox_override("fill", r_fg)
+	layer.add_child(_risk_bar)
+
+	_risk_label = Label.new()
+	_risk_label.position = Vector2(246, 66)
+	_risk_label.add_theme_font_size_override("font_size", 14)
+	_risk_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35))
+	layer.add_child(_risk_label)
+
+	_status_label = Label.new()
+	_status_label.position = Vector2(28, 90)
+	_status_label.add_theme_font_size_override("font_size", 13)
+	_status_label.add_theme_color_override("font_color", Color(0.88, 0.90, 0.95, 0.85))
+	layer.add_child(_status_label)
 
 	var hint := Label.new()
-	hint.text = "WASD Mover | Mouse Mirar | LMB Atacar | RMB Parry | Espaco Dash | R Reiniciar"
-	hint.position = Vector2(28, 60)
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.add_theme_color_override("font_color", Color(0.90, 0.90, 0.95, 0.80))
+	hint.text = "WASD Mover | Mouse Mirar | LMB Atacar | RMB Parry | Espaco Dash | 1/2 Arma | E Fusao | M Maldicao | R"
+	hint.position = Vector2(28, 112)
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.80, 0.82, 0.88, 0.60))
 	layer.add_child(hint)
+
+	if player != null:
+		_on_player_hp_changed(player.hp, player.max_hp)
+		_on_combat_state_changed({
+			"weapon": player.weapon_index,
+			"risk": player.risk,
+			"mult": player.get_risk_multiplier(),
+			"curse": player.curse_active,
+			"fusion_cd": 0.0,
+			"fusion_max": player.fusion_cooldown,
+			"stamina": player.stamina,
+			"max_stamina": player.max_stamina,
+		})
 
 	var container := VBoxContainer.new()
 	container.anchor_left = 0.2
@@ -240,6 +299,23 @@ func _setup_hud() -> void:
 	_banner_label.add_theme_font_size_override("font_size", 48)
 	_banner_label.visible = false
 	layer.add_child(_banner_label)
+
+
+func _on_combat_state_changed(s: Dictionary) -> void:
+	if _stamina_bar != null and s.has("stamina"):
+		_stamina_bar.max_value = s["max_stamina"]
+		_stamina_bar.value = s["stamina"]
+	if _risk_bar != null:
+		_risk_bar.value = s["risk"]
+	if _risk_label != null:
+		var mult: float = s["mult"]
+		_risk_label.text = ("OVERDRIVE 2.50x!" if mult >= 2.5 else "RISCO %.2fx" % mult)
+		_risk_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.30) if mult >= 2.0 else Color(1.0, 0.82, 0.35))
+	if _status_label != null:
+		var w_txt: String = "ESPADAO (2)" if s["weapon"] == 1 else "ADAGA (1)"
+		var f_txt: String = "FUSAO PRONTA (E)" if s["fusion_cd"] <= 0.05 else "FUSAO %.1fs" % s["fusion_cd"]
+		var c_txt: String = "  |  MALDICAO ATIVA (M)" if s["curse"] else ""
+		_status_label.text = "%s  |  %s%s" % [w_txt, f_txt, c_txt]
 
 
 func _on_boss_hp_changed(cur: float, mx: float) -> void:
@@ -283,8 +359,8 @@ class TitanBoss extends Node3D:
 
 	var player: CharacterBody3D = null
 	var cam: Camera3D = null
-	var max_hp: float = 360.0
-	var hp: float = 360.0
+	var max_hp: float = 460.0
+	var hp: float = 460.0
 	var hit_radius: float = 1.8
 	var is_dead: bool = false
 	var phase: int = 1
@@ -375,12 +451,14 @@ class TitanBoss extends Node3D:
 				if d.length_squared() > 0.1:
 					rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 4.0 * delta)
 
-	func take_hit(damage: float) -> void:
+	func take_hit(damage: float, is_crit: bool = false) -> void:
 		if is_dead:
 			return
 		var mult: float = 2.0 if _is_stunned else 1.0
-		hp = max(0.0, hp - damage * mult)
+		var final_dmg: float = damage * mult
+		hp = max(0.0, hp - final_dmg)
 		emit_signal("hp_changed", hp, max_hp)
+		_spawn_damage_popup(final_dmg, is_crit or _is_stunned)
 
 		_armor_mat.emission_enabled = true
 		_armor_mat.emission = Color(1.0, 1.0, 1.0)
@@ -401,6 +479,23 @@ class TitanBoss extends Node3D:
 			emit_signal("boss_died")
 			var tw := get_tree().create_tween()
 			tw.tween_property(_body_root, "scale", Vector3(0.01, 0.01, 0.01), 0.75)
+
+	func _spawn_damage_popup(amount: float, crit: bool) -> void:
+		var lbl := Label3D.new()
+		lbl.text = ("%d!" % int(round(amount))) if crit else ("%d" % int(round(amount)))
+		lbl.font_size = 72 if crit else 54
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.no_depth_test = true
+		lbl.outline_size = 10
+		lbl.outline_modulate = Color(0.0, 0.0, 0.0, 0.9)
+		lbl.modulate = Color(1.0, 0.28, 0.24) if crit else Color(1.0, 0.88, 0.35)
+		get_parent().add_child(lbl)
+		lbl.global_position = global_position + Vector3(randf_range(-1.1, 1.1), 4.6, randf_range(-0.6, 0.6))
+		var tw := get_tree().create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(lbl, "global_position:y", lbl.global_position.y + 1.8, 0.55)
+		tw.tween_property(lbl, "modulate:a", 0.0, 0.55)
+		tw.chain().tween_callback(lbl.queue_free)
 
 	func on_parried() -> void:
 		_is_stunned = true
@@ -585,12 +680,13 @@ class TitanBoss extends Node3D:
 		if cam != null and cam.has_method("add_shake"):
 			cam.add_shake(amount)
 
-	func _play(stream: AudioStream, vol_db: float) -> void:
+	func _play(stream: AudioStream, vol_offset_db: float) -> void:
 		if stream == null:
 			return
+		var base_db: float = player.master_volume_db if (player != null and "master_volume_db" in player) else -15.0
 		var p := AudioStreamPlayer.new()
 		p.stream = stream
-		p.volume_db = vol_db
+		p.volume_db = base_db + vol_offset_db
 		add_child(p)
 		p.play()
 		p.finished.connect(p.queue_free)
