@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://wk37jdio1d6g"]
+
+[ext_resource type="Script" uid="uid://6ool1yhyfp21" path="res://scripts/titan/arena_boss_setup.gd" id="1_f51o4"]
+[ext_resource type="Script" uid="uid://bt8x13dlqaev8" path="res://scripts/titan/titan_camera.gd" id="1_irkdm"]
+[ext_resource type="Script" uid="uid://bi21k56ksv7qf" path="res://scripts/titan/titan_player.gd" id="2_fhmt1"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_d4bp0"]
+
+[sub_resource type="Sky" id="Sky_fhmt1"]
+sky_material = SubResource("ProceduralSkyMaterial_d4bp0")
+
+[sub_resource type="Environment" id="Environment_6i5km"]
+sky = SubResource("Sky_fhmt1")
+ambient_light_source = 3
+glow_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5yo35"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_omrrp"]
+material = SubResource("StandardMaterial3D_5yo35")
+top_radius = 16.0
+bottom_radius = 16.0
+height = 1.0
+radial_segments = 32
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_1n8lk"]
+height = 1.0
+radius = 16.0
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_fhmt1"]
+radius = 0.45
+height = 1.8
+
+[node name="ArenaBoss" type="Node3D" unique_id=820008361]
+script = ExtResource("1_f51o4")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1481448351]
+environment = SubResource("Environment_6i5km")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1763429691]
+transform = Transform3D(0.81915206, 0.43938506, -0.36868784, 0, 0.64278764, 0.76604444, 0.57357645, -0.62750685, 0.5265408, 0, 0, 0)
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=1905114519]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground" unique_id=1259989269]
+mesh = SubResource("CylinderMesh_omrrp")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=121627371]
+shape = SubResource("CylinderShape3D_1n8lk")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=779501019]
+script = ExtResource("1_irkdm")
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=1535376736]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 8)
+script = ExtResource("2_fhmt1")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=92692675]
+shape = SubResource("CapsuleShape3D_fhmt1")

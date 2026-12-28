@@ -5,24 +5,24 @@ extends Node3D
 @export var facing_yaw_offset_deg: float = 180.0
 @export var lock_root_motion_xz: bool = true
 
-const ANIM_FILES: Dictionary = {
-	"idle": "res://assets/player/anims/sword and shield idle.fbx",
-	"run": "res://assets/player/anims/sword and shield run.fbx",
-	"slash": "res://assets/player/anims/sword and shield slash.fbx",
-	"attack": "res://assets/player/anims/sword and shield attack.fbx",
-	"block": "res://assets/player/anims/sword and shield block.fbx",
-	"jump": "res://assets/player/anims/sword and shield jump.fbx",
-	"death": "res://assets/player/anims/sword and shield death.fbx",
-	"impact": "res://assets/player/anims/sword and shield impact.fbx",
-	"casting": "res://assets/player/anims/sword and shield casting.fbx",
-	"power_up": "res://assets/player/anims/sword and shield power up.fbx",
-}
+@export_group("Velocidades de Combate")
+@export var light_slash_speed: float = 1.55
+@export var heavy_attack_speed: float = 1.25
+@export var parry_speed: float = 1.80
+@export var casting_speed: float = 2.00
+@export var power_up_speed: float = 1.35
+@export var swap_speed: float = 1.75
+@export var impact_speed: float = 1.40
 
-const LOOP_ANIMS: Array[String] = ["idle", "run"]
+@export_group("Arquivos de Animacao")
+@export var parry_anim_path: String = "res://assets/player/anims/sword and shield block.fbx"
+@export var swap_anim_path: String = "res://assets/player/anims/draw sword 1.fbx"
 
 var _anim: AnimationPlayer = null
 var _action_lock_timer: float = 0.0
+var _current_action: String = ""
 var _last_hp: float = -1.0
+var _last_weapon: Resource = null
 var _last_curse: bool = false
 var _last_fusion_cd: float = 0.0
 var _was_dead: bool = false
@@ -42,6 +42,7 @@ func _ready() -> void:
 	_load_mixamo_anims()
 
 	if player != null:
+		_last_weapon = player.current_weapon
 		var hp := player.get_node_or_null("HealthComponent")
 		if hp != null:
 			_last_hp = hp.current_hp
@@ -54,11 +55,26 @@ func _ready() -> void:
 
 
 func _load_mixamo_anims() -> void:
+	var anim_files: Dictionary = {
+		"idle": "res://assets/player/anims/sword and shield idle.fbx",
+		"run": "res://assets/player/anims/sword and shield run.fbx",
+		"slash": "res://assets/player/anims/sword and shield slash.fbx",
+		"attack": "res://assets/player/anims/sword and shield attack.fbx",
+		"block": parry_anim_path,
+		"jump": "res://assets/player/anims/sword and shield jump.fbx",
+		"death": "res://assets/player/anims/sword and shield death.fbx",
+		"impact": "res://assets/player/anims/sword and shield impact.fbx",
+		"casting": "res://assets/player/anims/sword and shield casting.fbx",
+		"power_up": "res://assets/player/anims/sword and shield power up.fbx",
+		"swap": swap_anim_path,
+	}
+	var loop_anims: Array[String] = ["idle", "run"]
+
 	var lib := AnimationLibrary.new()
 	var loaded_names: Array[String] = []
 
-	for key in ANIM_FILES.keys():
-		var path: String = ANIM_FILES[key]
+	for key in anim_files.keys():
+		var path: String = anim_files[key]
 		if not ResourceLoader.exists(path):
 			continue
 		var packed := load(path) as PackedScene
@@ -75,7 +91,7 @@ func _load_mixamo_anims() -> void:
 					break
 			if picked != "":
 				var anim_copy: Animation = src_ap.get_animation(picked).duplicate()
-				anim_copy.loop_mode = Animation.LOOP_LINEAR if key in LOOP_ANIMS else Animation.LOOP_NONE
+				anim_copy.loop_mode = Animation.LOOP_LINEAR if key in loop_anims else Animation.LOOP_NONE
 				if lock_root_motion_xz:
 					_strip_root_motion_xz(anim_copy)
 				lib.add_animation(key, anim_copy)
@@ -107,54 +123,74 @@ func _process(delta: float) -> void:
 	if camera_pivot != null and not player.is_dead:
 		rotation.y = camera_pivot.rotation.y + deg_to_rad(facing_yaw_offset_deg)
 
-	# Morte
+	# 1. Morte tem prioridade absoluta
 	if player.is_dead:
 		if not _was_dead:
 			_was_dead = true
 			_action_lock_timer = 0.0
+			_current_action = "death"
 			_play_anim("death", 0.1, 1.0)
 		return
 	elif _was_dead:
 		_was_dead = false
 		_action_lock_timer = 0.0
+		_current_action = ""
 		_play_anim("idle", 0.2, 1.0)
 
-	# Fusão (E) e Maldição (M)
+	# 2. Atualiza ação em andamento
+	if _action_lock_timer > 0.0:
+		_action_lock_timer -= delta
+		if _action_lock_timer <= 0.0:
+			_current_action = ""
+
+	var is_busy: bool = _action_lock_timer > 0.0
+	var on_floor: bool = player.is_on_floor()
+
+	# 3. Troca de arma (só toca animação se estiver livre e no chão!)
+	if player.current_weapon != _last_weapon:
+		if _last_weapon != null and not is_busy and on_floor:
+			_trigger_action("swap", swap_speed)
+			is_busy = true
+		_last_weapon = player.current_weapon
+
+	# 4. Fusão (E) e Maldição (M) — só conjura no chão!
 	var fc := player.get_node_or_null("FusionCurseSystem")
 	if fc != null:
 		if fc.curse_active != _last_curse:
 			_last_curse = fc.curse_active
-			if fc.curse_active:
-				_trigger_action("power_up", 1.25)
+			if fc.curse_active and on_floor and not is_busy:
+				_trigger_action("power_up", power_up_speed)
+				is_busy = true
 		if fc._cooldown_timer > _last_fusion_cd + 0.2:
-			_trigger_action("casting", 1.45)
+			if on_floor:
+				_trigger_action("casting", casting_speed)
+				is_busy = true
 		_last_fusion_cd = fc._cooldown_timer
 
-	# Espera a animação de ação terminar naturalmente!
-	if _action_lock_timer > 0.0:
-		_action_lock_timer -= delta
+	# 5. Espera a animação atual terminar
+	if is_busy:
 		return
 
-	# Parry (Botão Direito)
+	# 6. Parry (Botão Direito)
 	if player._parry_timer > 0.0:
-		_trigger_action("block", 1.6)
+		_trigger_action("block", parry_speed)
 		return
 
-	# Ataque (Botão Esquerdo)
+	# 7. Ataque (Botão Esquerdo)
 	if player.is_attacking:
 		var is_heavy: bool = player.current_weapon != null and player.current_weapon == player.weapon_heavy
 		if is_heavy:
-			_trigger_action("attack", 1.25)
+			_trigger_action("attack", heavy_attack_speed)
 		else:
-			_trigger_action("slash", 1.45)
+			_trigger_action("slash", light_slash_speed)
 		return
 
-	# Pulo / no ar
-	if not player.is_on_floor():
+	# 8. Pulo / no ar
+	if not on_floor:
 		_play_anim("jump", 0.12, 1.0)
 		return
 
-	# Corrida ou Idle
+	# 9. Corrida ou Idle
 	var speed_xz: float = Vector2(player.velocity.x, player.velocity.z).length()
 	if speed_xz > 0.5:
 		_play_anim("run", 0.15, 1.0)
@@ -164,7 +200,7 @@ func _process(delta: float) -> void:
 
 func _on_player_hp_changed(current: float, _max_value: float) -> void:
 	if _last_hp >= 0.0 and current < _last_hp and player != null and not player.is_dead:
-		_trigger_action("impact", 1.35)
+		_trigger_action("impact", impact_speed)
 	_last_hp = current
 
 
@@ -173,8 +209,9 @@ func _trigger_action(anim_key: String, speed: float = 1.0) -> void:
 	if not _anim.has_animation(full_name):
 		return
 	var anim_len: float = _anim.get_animation(full_name).length
-	_action_lock_timer = max(anim_len / speed, 0.25)
-	_play_anim(anim_key, 0.10, speed, true)
+	_current_action = anim_key
+	_action_lock_timer = max(anim_len / speed, 0.20)
+	_play_anim(anim_key, 0.08, speed, true)
 
 
 func _play_anim(anim_key: String, blend: float = 0.15, speed: float = 1.0, force_restart: bool = false) -> void:

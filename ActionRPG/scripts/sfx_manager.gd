@@ -6,8 +6,10 @@ extends Node
 @export_group("Combate")
 @export var sfx_light_swing: AudioStream
 @export var vol_light_swing_db: float = 0.0
+@export var light_swing_delay: float = 0.16
 @export var sfx_heavy_swing: AudioStream
 @export var vol_heavy_swing_db: float = 0.0
+@export var heavy_swing_delay: float = 0.34
 @export var sfx_light_hit: AudioStream
 @export var vol_light_hit_db: float = 1.5
 @export var sfx_heavy_hit: AudioStream
@@ -29,6 +31,7 @@ extends Node
 @export_group("Poderes & UI")
 @export var sfx_fusion: AudioStream
 @export var vol_fusion_db: float = 2.0
+@export var fusion_sound_delay: float = 0.18
 @export var sfx_curse_on: Array[AudioStream] = []
 @export var vol_curse_on_db: float = 2.0
 @export var sfx_curse_off: Array[AudioStream] = []
@@ -83,7 +86,6 @@ func _process(delta: float) -> void:
 	if player == null or player.is_dead:
 		return
 
-	# 1. Passos automáticos
 	var horizontal_speed: float = Vector2(player.velocity.x, player.velocity.z).length()
 	if player.is_on_floor() and horizontal_speed > 1.2 and not player.is_dodging:
 		_step_timer -= delta
@@ -94,18 +96,15 @@ func _process(delta: float) -> void:
 	else:
 		_step_timer = 0.08
 
-	# 2. Pulo automático
 	if _was_on_floor and not player.is_on_floor() and player.velocity.y > 0.5:
 		play_sfx(sfx_jump, 0.95, 1.05, vol_jump_db)
 	_was_on_floor = player.is_on_floor()
 
-	# 3. Troca de espada (1 / 2) automática
 	if player.current_weapon != _last_weapon:
 		if _last_weapon != null:
 			play_sfx(sfx_weapon_swap, 0.96, 1.04, vol_weapon_swap_db)
 		_last_weapon = player.current_weapon
 
-	# 4. Fusão (E) e Maldição (M) automáticas
 	var fc := player.get_node_or_null("FusionCurseSystem")
 	if fc != null:
 		if fc.curse_active != _last_curse:
@@ -120,7 +119,7 @@ func _process(delta: float) -> void:
 				_stop_curse_bg()
 
 		if fc._cooldown_timer > _last_fusion_cd + 0.2:
-			play_sfx(sfx_fusion, 0.96, 1.04, vol_fusion_db)
+			_play_sfx_delayed(sfx_fusion, fusion_sound_delay, 0.96, 1.04, vol_fusion_db)
 		_last_fusion_cd = fc._cooldown_timer
 
 
@@ -139,7 +138,6 @@ func _stop_curse_bg() -> void:
 
 
 func _on_curse_bg_finished() -> void:
-	# Mantém o loop mesmo sem mexer na configuração de importação do MP3!
 	if _last_curse and sfx_curse_bg != null:
 		_curse_bg_player.volume_db = master_volume_db + vol_curse_bg_db
 		_curse_bg_player.play()
@@ -151,9 +149,9 @@ func _is_heavy_equipped() -> bool:
 
 func play_swing() -> void:
 	if _is_heavy_equipped():
-		play_sfx(sfx_heavy_swing, 0.92, 1.08, vol_heavy_swing_db)
+		_play_sfx_delayed(sfx_heavy_swing, heavy_swing_delay, 0.92, 1.08, vol_heavy_swing_db)
 	else:
-		play_sfx(sfx_light_swing, 0.92, 1.08, vol_light_swing_db)
+		_play_sfx_delayed(sfx_light_swing, light_swing_delay, 0.92, 1.08, vol_light_swing_db)
 
 
 func play_hit() -> void:
@@ -173,6 +171,14 @@ func play_dodge() -> void:
 
 func play_perfect_step() -> void:
 	play_sfx(sfx_perfect_dash, 0.95, 1.06, vol_perfect_dash_db)
+
+
+func _play_sfx_delayed(stream: AudioStream, delay: float, pitch_min: float, pitch_max: float, vol_offset_db: float) -> void:
+	if stream == null:
+		return
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+	play_sfx(stream, pitch_min, pitch_max, vol_offset_db)
 
 
 func play_sfx(stream: AudioStream, pitch_min: float = 0.92, pitch_max: float = 1.08, vol_offset_db: float = 0.0) -> void:
