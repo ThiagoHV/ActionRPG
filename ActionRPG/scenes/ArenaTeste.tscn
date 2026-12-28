@@ -28,8 +28,19 @@
 [ext_resource type="AudioStream" uid="uid://bt3ssjphsjfc8" path="res://assets/audio/PerfectStep (Esquiva).mp3" id="26_s22ea"]
 [ext_resource type="AudioStream" uid="uid://dk6p2bolmdmah" path="res://assets/audio/PerfectDashMoment.mp3" id="27_o3gqg"]
 [ext_resource type="AudioStream" uid="uid://drqnc288vt8g3" path="res://assets/audio/Step1.mp3" id="28_a4ok0"]
+[ext_resource type="AudioStream" uid="uid://bmrut76tgiu0j" path="res://assets/audio/Jump.mp3" id="28_ijxa6"]
 [ext_resource type="AudioStream" uid="uid://upyk1aogyxls" path="res://assets/audio/Step2.mp3" id="29_soe4v"]
 [ext_resource type="AudioStream" uid="uid://c8psphk5pokgv" path="res://assets/audio/Step3.mp3" id="30_wtupt"]
+[ext_resource type="AudioStream" uid="uid://2d550kg4oeb3" path="res://assets/audio/Fusion.mp3" id="32_n6bnc"]
+[ext_resource type="AudioStream" uid="uid://dbwn1hocrg3xy" path="res://assets/audio/CursedOn1.mp3" id="33_rscfn"]
+[ext_resource type="AudioStream" uid="uid://dw6rr4ge8jisg" path="res://assets/audio/CursedOn2.mp3" id="34_hu8r5"]
+[ext_resource type="AudioStream" uid="uid://duvsl6pfmdto6" path="res://assets/audio/CursedOn3.mp3" id="35_u8ah0"]
+[ext_resource type="AudioStream" uid="uid://bccxqcqs8u3gp" path="res://assets/audio/CursedOff1.mp3" id="36_wrve1"]
+[ext_resource type="AudioStream" uid="uid://cx2fi5dcjamq3" path="res://assets/audio/CursedOff2.mp3" id="37_4mthq"]
+[ext_resource type="AudioStream" uid="uid://cgc4p168yuuvg" path="res://assets/audio/CursedBackground.mp3" id="38_6njey"]
+[ext_resource type="AudioStream" uid="uid://2ha3jxhid3go" path="res://assets/audio/WeaponSwap.mp3" id="39_jhnjk"]
+[ext_resource type="AudioStream" uid="uid://c8gtjgtmnn1h6" path="res://assets/audio/Save.mp3" id="40_g28lv"]
+[ext_resource type="AudioStream" uid="uid://gjix5roibqww" path="res://assets/audio/Load.mp3" id="41_1jtms"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_7ej12"]
 render_priority = 0
@@ -314,4 +325,14 @@ sfx_heavy_hit = ExtResource("24_aq827")
 sfx_parry = ExtResource("25_n00v1")
 sfx_dodge = ExtResource("26_s22ea")
 sfx_perfect_dash = ExtResource("27_o3gqg")
+sfx_jump = ExtResource("28_ijxa6")
 sfx_footsteps = Array[AudioStream]([ExtResource("28_a4ok0"), ExtResource("29_soe4v"), ExtResource("30_wtupt")])
+sfx_fusion = ExtResource("32_n6bnc")
+sfx_curse_on = Array[AudioStream]([ExtResource("33_rscfn"), ExtResource("34_hu8r5"), ExtResource("35_u8ah0")])
+sfx_curse_off = Array[AudioStream]([ExtResource("36_wrve1"), ExtResource("37_4mthq")])
+sfx_curse_bg = ExtResource("38_6njey")
+vol_curse_bg_db = -22.0
+sfx_weapon_swap = ExtResource("39_jhnjk")
+sfx_save = ExtResource("40_g28lv")
+sfx_load = ExtResource("41_1jtms")
+master_volume_db = -15.0
