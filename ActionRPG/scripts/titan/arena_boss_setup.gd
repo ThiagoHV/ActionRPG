@@ -30,6 +30,7 @@ var _hero_aura: CPUParticles3D = null
 var _fallback_blade: MeshInstance3D = null
 var _floating_islands: Array[Node3D] = []
 var _floating_crystals: Array[MeshInstance3D] = []
+var _occluders: Array[MeshInstance3D] = []
 var _fight_started: bool = false
 var _fight_finished: bool = false
 var _tester_mode: bool = false
@@ -70,6 +71,42 @@ func _process(delta: float) -> void:
 			_hud.player_hp = player.max_hp
 	_animate_hero_juice(delta)
 	_animate_genshin_world(delta)
+	_update_occluder_fade(delta)
+
+
+func _is_blocking_line(occ_pos: Vector3, cam_pos: Vector3, target_pos: Vector3, pad: float) -> bool:
+	var a := Vector2(cam_pos.x, cam_pos.z)
+	var b := Vector2(target_pos.x, target_pos.z)
+	var p := Vector2(occ_pos.x, occ_pos.z)
+	var ab := b - a
+	var ab_len_sq: float = ab.length_squared()
+	if ab_len_sq < 0.01:
+		return false
+	var t: float = clamp((p - a).dot(ab) / ab_len_sq, 0.0, 1.0)
+	if t <= 0.04 or t >= 0.98:
+		return false
+	var closest := a + ab * t
+	return p.distance_to(closest) <= pad
+
+
+func _update_occluder_fade(delta: float) -> void:
+	if cam == null or player == null:
+		return
+	var cam_pos: Vector3 = cam.global_position
+	var plr_pos: Vector3 = player.global_position
+	var boss_pos: Vector3 = _boss.global_position if (_boss != null and is_instance_valid(_boss)) else plr_pos
+	for occ in _occluders:
+		if not is_instance_valid(occ):
+			continue
+		var mat := occ.material_override as StandardMaterial3D
+		if mat == null:
+			continue
+		# Esmaece SÓ se estiver literalmente na linha de visão câmera → jogador (ou câmera → chefe)!
+		var blocking: bool = _is_blocking_line(occ.global_position, cam_pos, plr_pos, 5.8) or _is_blocking_line(occ.global_position, cam_pos, boss_pos, 5.8)
+		var target_a: float = 0.22 if blocking else 1.0
+		var next_a: float = lerpf(mat.albedo_color.a, target_a, clamp(10.0 * delta, 0.0, 1.0))
+		mat.albedo_color.a = next_a
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if next_a < 0.99 else BaseMaterial3D.TRANSPARENCY_DISABLED
 
 
 func _animate_genshin_world(delta: float) -> void:
@@ -272,25 +309,28 @@ func _setup_arena_visuals() -> void:
 		ring.material_override = rune_mat
 		add_child(ring)
 
-	# Paredões de cânion e ruínas gigantes ao redor (Shadow of the Colossus!)
-	var cliff_mat := StandardMaterial3D.new()
-	cliff_mat.albedo_color = Color(0.24, 0.26, 0.21)
-	cliff_mat.roughness = 0.98
+	# Paredões de cânion e ruínas gigantes ao redor (com fade automático na frente da câmera!)
 	for i in range(14):
 		var ang: float = (TAU / 14.0) * i + randf_range(-0.1, 0.1)
 		var dist: float = arena_r + randf_range(3.5, 9.0)
-		var h: float = randf_range(14.0, 32.0)
+		var pz_c: float = sin(ang) * dist
+		# Paredões do fundo ficam gigantes (cinematográfico); os do lado da câmera ficam mais baixos
+		var h: float = randf_range(16.0, 32.0) if pz_c < 4.0 else randf_range(7.0, 12.5)
 		var w: float = randf_range(6.5, 11.5)
 		var cliff := MeshInstance3D.new()
 		var cb := BoxMesh.new()
 		cb.size = Vector3(w, h, randf_range(5.0, 9.0))
 		cliff.mesh = cb
-		cliff.material_override = cliff_mat
-		cliff.position = Vector3(cos(ang) * dist, h * 0.42, sin(ang) * dist)
+		var c_mat := StandardMaterial3D.new()
+		c_mat.albedo_color = Color(0.24, 0.26, 0.21, 1.0)
+		c_mat.roughness = 0.98
+		cliff.material_override = c_mat
+		cliff.position = Vector3(cos(ang) * dist, h * 0.42, pz_c)
 		cliff.rotation.y = ang + randf_range(-0.3, 0.3)
 		add_child(cliff)
+		_occluders.append(cliff)
 
-	# 8 colunas antigas desgastadas dentro do cânion
+	# 8 colunas antigas desgastadas dentro do cânion (também esmaecem se taparem a visão!)
 	var sigil_mat := StandardMaterial3D.new()
 	sigil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sigil_mat.albedo_color = Color(0.45, 0.88, 0.95)
@@ -306,10 +346,14 @@ func _setup_arena_visuals() -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(1.8, h, 1.8)
 		col.mesh = box
-		col.material_override = stone_mat
+		var col_mat := StandardMaterial3D.new()
+		col_mat.albedo_color = Color(0.32, 0.33, 0.28, 1.0)
+		col_mat.roughness = 0.94
+		col.material_override = col_mat
 		col.position = Vector3(px, h * 0.5, pz)
 		col.rotation.y = ang
 		add_child(col)
+		_occluders.append(col)
 
 		var rune := MeshInstance3D.new()
 		var rb := BoxMesh.new()
