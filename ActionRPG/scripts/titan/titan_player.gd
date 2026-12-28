@@ -16,25 +16,25 @@ signal combat_state_changed(state: Dictionary)
 
 @export_group("Estamina")
 @export var max_stamina: float = 100.0
-@export var stamina_regen_rate: float = 32.0
-@export var stamina_regen_delay: float = 0.75
+@export var stamina_regen_rate: float = 30.0
+@export var stamina_regen_delay: float = 0.80
 
 @export_group("Dash (Espaco ou Q)")
 @export var dash_speed: float = 26.0
 @export var dash_duration: float = 0.18
-@export var dash_cooldown: float = 0.48
-@export var dash_stamina_cost: float = 28.0
+@export var dash_cooldown: float = 0.50
+@export var dash_stamina_cost: float = 30.0
 
 @export_group("Parry (RMB)")
-@export var parry_window: float = 0.22
-@export var parry_cooldown: float = 0.65
-@export var parry_stamina_cost: float = 16.0
+@export var parry_window: float = 0.21
+@export var parry_cooldown: float = 0.68
+@export var parry_stamina_cost: float = 18.0
 
 @export_group("Tecnica Especial (E)")
 @export var fusion_cooldown: float = 7.5
 @export var fusion_damage: float = 48.0
 @export var fusion_range: float = 6.2
-@export var fusion_stamina_cost: float = 20.0
+@export var fusion_stamina_cost: float = 22.0
 
 @export_group("Vida")
 @export var max_hp: float = 5.0
@@ -42,11 +42,11 @@ signal combat_state_changed(state: Dictionary)
 var hp: float = 5.0
 var stamina: float = 100.0
 var is_dead: bool = false
+var victory_locked: bool = false
 var is_dashing: bool = false
 var is_invulnerable: bool = false
 var is_parrying: bool = false
 
-# Armas: 0 = Adaga Leve | 1 = Espadao Pesado
 var weapon_index: int = 0
 var risk: float = 0.0
 var curse_active: bool = false
@@ -94,7 +94,7 @@ func _ready() -> void:
 
 	_curse_bg_player = AudioStreamPlayer.new()
 	_curse_bg_player.finished.connect(func():
-		if curse_active and _sfx_curse_bg != null:
+		if curse_active and not is_dead and not victory_locked and _sfx_curse_bg != null:
 			_curse_bg_player.volume_db = master_volume_db - 14.0
 			_curse_bg_player.play()
 	)
@@ -102,6 +102,17 @@ func _ready() -> void:
 
 	emit_signal("player_hp_changed", hp, max_hp)
 	_emit_state()
+
+
+func lock_for_victory() -> void:
+	victory_locked = true
+	is_dashing = false
+	is_parrying = false
+	if _parry_ring != null:
+		_parry_ring.visible = false
+	if _curse_bg_player != null:
+		_curse_bg_player.stop()
+	velocity = Vector3.ZERO
 
 
 func _load_sfx() -> void:
@@ -195,7 +206,7 @@ func _emit_state() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_dead:
+	if is_dead or victory_locked:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		move_and_slide()
@@ -210,14 +221,12 @@ func _physics_process(delta: float) -> void:
 		_fusion_cd_timer = max(0.0, _fusion_cd_timer - delta)
 		dirty_ui = true
 
-	# Regeneração de Estamina
 	if _stamina_delay_timer > 0.0:
 		_stamina_delay_timer -= delta
 	elif stamina < max_stamina:
 		stamina = min(max_stamina, stamina + stamina_regen_rate * delta)
 		dirty_ui = true
 
-	# Decaimento do Risco após 6s
 	if risk > 0.0:
 		if _risk_decay_delay > 0.0:
 			_risk_decay_delay -= delta
@@ -302,7 +311,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_dead:
+	if is_dead or victory_locked:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -421,7 +430,7 @@ func _try_slash() -> void:
 		return
 	var s_range: float = 4.4 if is_heavy else 3.2
 	var s_half_ang: float = 82.0 if is_heavy else 66.0
-	var s_dmg: float = (50.0 if is_heavy else 18.0) * _get_total_damage_mult()
+	var s_dmg: float = (48.0 if is_heavy else 18.0) * _get_total_damage_mult()
 	var s_cd: float = 0.68 if is_heavy else 0.34
 	_slash_cd_timer = s_cd
 
@@ -490,7 +499,7 @@ func _try_fusion() -> void:
 
 
 func receive_boss_attack(damage: float, boss: Node = null) -> void:
-	if is_dead:
+	if is_dead or victory_locked:
 		return
 	if is_parrying:
 		_parry_timer = 0.0
