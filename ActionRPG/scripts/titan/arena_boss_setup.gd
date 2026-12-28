@@ -24,41 +24,91 @@ var _boss: Node3D = null
 var _hud: Control = null
 var _model_light: Node3D = null
 var _model_heavy: Node3D = null
+var _hero_visual: Node3D = null
+var _hero_cape: MeshInstance3D = null
+var _hero_aura: CPUParticles3D = null
 var _fallback_blade: MeshInstance3D = null
+var _floating_islands: Array[Node3D] = []
+var _floating_crystals: Array[MeshInstance3D] = []
 var _fight_started: bool = false
 var _fight_finished: bool = false
+var _tester_mode: bool = false
 var _fight_time: float = 0.0
 var _took_damage: bool = false
 var _best_time: float = -1.0
 var _best_no_hit: bool = false
+var _title_test_btn: Button = null
+var _tester_panel: PanelContainer = null
 
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	if cam != null and "offset" in cam:
-		cam.offset = Vector3(0.0, 12.2, 11.8)
+		cam.offset = Vector3(0.0, 16.5, 16.0)
 	_load_records()
 	_setup_atmosphere()
 	_setup_arena_visuals()
 	_setup_player_visual()
 	_spawn_boss()
 	_setup_hud()
-	if player != null and "victory_locked" in player:
-		player.victory_locked = true
+	if player != null:
+		if "arena_radius" in player:
+			player.arena_radius = 26.8
+		if "victory_locked" in player:
+			player.victory_locked = true
 
 
 func _process(delta: float) -> void:
-	if _fight_started and not _fight_finished:
+	if _fight_started and not _fight_finished and not _tester_mode:
 		_fight_time += delta
 		if _hud != null:
 			_hud.fight_time = _fight_time
+	if _tester_mode and player != null:
+		player.hp = player.max_hp
+		player.is_dead = false
+		if _hud != null:
+			_hud.player_hp = player.max_hp
+	_animate_hero_juice(delta)
+	_animate_genshin_world(delta)
+
+
+func _animate_genshin_world(delta: float) -> void:
+	var t: float = Time.get_ticks_msec() * 0.001
+	for i in range(_floating_islands.size()):
+		var isl := _floating_islands[i]
+		if is_instance_valid(isl):
+			isl.position.y += sin(t * 0.7 + i * 1.4) * 0.004
+	for c in _floating_crystals:
+		if is_instance_valid(c):
+			c.rotate_y(1.2 * delta)
+			c.position.y += sin(t * 1.8 + c.get_instance_id() * 0.01) * 0.003
+
+
+func _animate_hero_juice(delta: float) -> void:
+	if _hero_visual == null or player == null:
+		return
+	var speed_xz: float = Vector2(player.velocity.x, player.velocity.z).length()
+	var t: float = Time.get_ticks_msec() * 0.008
+	# Respiração sutil parado, passada leve correndo + inclinação dinâmica!
+	var target_bob: float = (sin(t * 1.8) * 0.06) if speed_xz > 1.5 else (sin(t * 0.55) * 0.025)
+	_hero_visual.position.y = lerpf(_hero_visual.position.y, target_bob, 10.0 * delta)
+	var target_lean: float = -clamp(speed_xz * 0.85, 0.0, 10.0)
+	_hero_visual.rotation_degrees.x = lerpf(_hero_visual.rotation_degrees.x, target_lean, 10.0 * delta)
+	if _hero_cape != null:
+		var cape_ang: float = 18.0 + clamp(speed_xz * 3.0, 0.0, 32.0) + sin(t * 1.4) * 3.0
+		_hero_cape.rotation_degrees.x = lerpf(_hero_cape.rotation_degrees.x, cape_ang, 9.0 * delta)
+	if _hero_aura != null:
+		_hero_aura.emitting = (player.curse_active or player.get_risk_multiplier() >= 1.6)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _fight_started:
-		var start_pressed: bool = (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE)) or (event is InputEventMouseButton and event.pressed)
-		if start_pressed:
+		if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE):
 			_start_fight()
+		elif event is InputEventMouseButton and event.pressed:
+			# Só inicia se não clicou no botão TESTAR no canto inferior direito
+			if _title_test_btn == null or not _title_test_btn.get_global_rect().has_point(event.position):
+				_start_fight()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		Engine.time_scale = 1.0
@@ -67,8 +117,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _start_fight() -> void:
 	_fight_started = true
+	_tester_mode = false
 	_fight_time = 0.0
 	_took_damage = false
+	if _title_test_btn != null:
+		_title_test_btn.visible = false
 	if _hud != null:
 		_hud.show_title = false
 		_hud.fight_time = 0.0
@@ -76,6 +129,24 @@ func _start_fight() -> void:
 		player.victory_locked = false
 	if _boss != null and _boss.has_method("start_ai"):
 		_boss.start_ai()
+
+
+func _start_tester_mode() -> void:
+	_fight_started = true
+	_tester_mode = true
+	if _title_test_btn != null:
+		_title_test_btn.visible = false
+	if _hud != null:
+		_hud.show_title = false
+		_hud.boss_name = "COLOSSO  —  MODO TESTE"
+	if player != null:
+		player.victory_locked = false
+		player.is_invulnerable = true
+	if _boss != null:
+		_boss.global_position = Vector3(0.0, 0.5, 0.0)
+		_boss.tester_mode = true
+	if _tester_panel != null:
+		_tester_panel.visible = true
 
 
 func _load_records() -> void:
@@ -107,108 +178,148 @@ func _setup_atmosphere() -> void:
 		var env := Environment.new()
 		var sky := Sky.new()
 		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color(0.05, 0.07, 0.16)
-		sky_mat.sky_horizon_color = Color(0.46, 0.24, 0.22)
-		sky_mat.ground_bottom_color = Color(0.02, 0.03, 0.06)
-		sky_mat.ground_horizon_color = Color(0.18, 0.10, 0.14)
+		# Atmosfera Shadow of the Colossus (névoa esverdeada-cinza épica!)
+		sky_mat.sky_top_color = Color(0.28, 0.34, 0.32)
+		sky_mat.sky_horizon_color = Color(0.58, 0.60, 0.52)
+		sky_mat.ground_bottom_color = Color(0.18, 0.20, 0.18)
+		sky_mat.ground_horizon_color = Color(0.46, 0.48, 0.40)
 		sky.sky_material = sky_mat
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_energy = 0.82
+		env.ambient_light_energy = 0.92
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.glow_enabled = true
-		env.glow_intensity = 0.62
-		env.glow_bloom = 0.18
+		env.glow_intensity = 0.45
+		env.glow_bloom = 0.12
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.52, 0.55, 0.46)
+		env.fog_density = 0.022
 		env_node.environment = env
 
 	if sun != null:
-		sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-		sun.light_color = Color(1.0, 0.88, 0.72)
-		sun.light_energy = 1.50
+		sun.rotation_degrees = Vector3(-40.0, -35.0, 0.0)
+		sun.light_color = Color(0.95, 0.94, 0.84)
+		sun.light_energy = 1.40
 		sun.shadow_enabled = true
 
 
 func _setup_arena_visuals() -> void:
+	var arena_r: float = 28.0
 	if ground != null:
 		var g_mesh := ground.get_node_or_null("MeshInstance3D") as MeshInstance3D
 		if g_mesh != null:
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = arena_r
+			cyl.bottom_radius = arena_r
+			cyl.height = 1.0
+			cyl.radial_segments = 48
+			g_mesh.mesh = cyl
+
+			var noise := FastNoiseLite.new()
+			noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+			noise.frequency = 0.045
+			var ntex := NoiseTexture2D.new()
+			ntex.width = 512
+			ntex.height = 512
+			ntex.seamless = true
+			ntex.noise = noise
+			var grad := Gradient.new()
+			grad.set_color(0, Color(0.20, 0.22, 0.18))
+			grad.set_color(1, Color(0.36, 0.37, 0.31))
+			ntex.color_ramp = grad
+
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.12, 0.14, 0.19)
-			mat.roughness = 0.88
+			mat.albedo_texture = ntex
+			mat.roughness = 0.95
+			mat.uv1_scale = Vector3(5.0, 5.0, 5.0)
 			g_mesh.material_override = mat
 
+		var g_col := ground.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		if g_col != null:
+			var cs := CylinderShape3D.new()
+			cs.radius = arena_r
+			cs.height = 1.0
+			g_col.shape = cs
+
+	# Borda de pedra antiga (menos neon, mais colossal!)
 	var rim := MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = 15.65
-	torus.outer_radius = 16.2
+	torus.inner_radius = arena_r - 0.5
+	torus.outer_radius = arena_r + 0.6
 	torus.rings = 64
-	torus.ring_segments = 12
+	torus.ring_segments = 10
 	rim.mesh = torus
-	rim.position = Vector3(0.0, 0.55, 0.0)
-	var gold_mat := StandardMaterial3D.new()
-	gold_mat.albedo_color = Color(0.95, 0.72, 0.28)
-	gold_mat.emission_enabled = true
-	gold_mat.emission = Color(1.0, 0.62, 0.18)
-	gold_mat.emission_energy_multiplier = 1.35
-	rim.material_override = gold_mat
+	rim.position = Vector3(0.0, 0.58, 0.0)
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color(0.32, 0.33, 0.28)
+	stone_mat.roughness = 0.94
+	rim.material_override = stone_mat
 	add_child(rim)
 
-	var inner_ring := MeshInstance3D.new()
-	var it := TorusMesh.new()
-	it.inner_radius = 8.4
-	it.outer_radius = 8.58
-	it.rings = 48
-	inner_ring.mesh = it
-	inner_ring.position = Vector3(0.0, 0.51, 0.0)
+	# Círculos antigos sutis de orientação no chão
 	var rune_mat := StandardMaterial3D.new()
-	rune_mat.albedo_color = Color(0.35, 0.30, 0.22)
-	rune_mat.emission_enabled = true
-	rune_mat.emission = Color(0.85, 0.58, 0.20)
-	rune_mat.emission_energy_multiplier = 0.55
-	inner_ring.material_override = rune_mat
-	add_child(inner_ring)
+	rune_mat.albedo_color = Color(0.45, 0.44, 0.36)
+	rune_mat.roughness = 0.92
+	for r_rad in [8.0, 16.0, 23.0]:
+		var ring := MeshInstance3D.new()
+		var rt := TorusMesh.new()
+		rt.inner_radius = r_rad - 0.12
+		rt.outer_radius = r_rad + 0.12
+		rt.rings = 56
+		ring.mesh = rt
+		ring.position = Vector3(0.0, 0.51, 0.0)
+		ring.material_override = rune_mat
+		add_child(ring)
 
-	for rot_y in [0.0, 90.0]:
-		var line := MeshInstance3D.new()
-		var lb := BoxMesh.new()
-		lb.size = Vector3(0.22, 0.02, 30.8)
-		line.mesh = lb
-		line.position = Vector3(0.0, 0.51, 0.0)
-		line.rotation_degrees.y = rot_y
-		line.material_override = rune_mat
-		add_child(line)
+	# Paredões de cânion e ruínas gigantes ao redor (Shadow of the Colossus!)
+	var cliff_mat := StandardMaterial3D.new()
+	cliff_mat.albedo_color = Color(0.24, 0.26, 0.21)
+	cliff_mat.roughness = 0.98
+	for i in range(14):
+		var ang: float = (TAU / 14.0) * i + randf_range(-0.1, 0.1)
+		var dist: float = arena_r + randf_range(3.5, 9.0)
+		var h: float = randf_range(14.0, 32.0)
+		var w: float = randf_range(6.5, 11.5)
+		var cliff := MeshInstance3D.new()
+		var cb := BoxMesh.new()
+		cb.size = Vector3(w, h, randf_range(5.0, 9.0))
+		cliff.mesh = cb
+		cliff.material_override = cliff_mat
+		cliff.position = Vector3(cos(ang) * dist, h * 0.42, sin(ang) * dist)
+		cliff.rotation.y = ang + randf_range(-0.3, 0.3)
+		add_child(cliff)
 
-	var pillar_mat := StandardMaterial3D.new()
-	pillar_mat.albedo_color = Color(0.22, 0.24, 0.30)
-	pillar_mat.roughness = 0.92
-	var flame_mat := StandardMaterial3D.new()
-	flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flame_mat.albedo_color = Color(1.0, 0.72, 0.25)
-	flame_mat.emission_enabled = true
-	flame_mat.emission = Color(1.0, 0.55, 0.15)
-	flame_mat.emission_energy_multiplier = 3.2
-
+	# 8 colunas antigas desgastadas dentro do cânion
+	var sigil_mat := StandardMaterial3D.new()
+	sigil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sigil_mat.albedo_color = Color(0.45, 0.88, 0.95)
+	sigil_mat.emission_enabled = true
+	sigil_mat.emission = Color(0.32, 0.82, 0.92)
+	sigil_mat.emission_energy_multiplier = 1.6
 	for i in range(8):
 		var ang: float = (TAU / 8.0) * i + PI / 8.0
-		var h: float = 6.2 if i % 2 == 0 else 4.2
-		var p := MeshInstance3D.new()
+		var px: float = cos(ang) * (arena_r - 1.2)
+		var pz: float = sin(ang) * (arena_r - 1.2)
+		var h: float = randf_range(6.0, 11.5)
+		var col := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(1.4, h, 1.4)
-		p.mesh = box
-		p.material_override = pillar_mat
-		p.position = Vector3(cos(ang) * 16.4, h * 0.5, sin(ang) * 16.4)
-		p.rotation.y = ang
-		add_child(p)
+		box.size = Vector3(1.8, h, 1.8)
+		col.mesh = box
+		col.material_override = stone_mat
+		col.position = Vector3(px, h * 0.5, pz)
+		col.rotation.y = ang
+		add_child(col)
 
-		var flame := MeshInstance3D.new()
-		var fs := SphereMesh.new()
-		fs.radius = 0.38
-		fs.height = 0.76
-		flame.mesh = fs
-		flame.material_override = flame_mat
-		flame.position = Vector3(cos(ang) * 16.4, h + 0.55, sin(ang) * 16.4)
-		add_child(flame)
+		var rune := MeshInstance3D.new()
+		var rb := BoxMesh.new()
+		rb.size = Vector3(0.45, 0.45, 0.45)
+		rune.mesh = rb
+		rune.material_override = sigil_mat
+		rune.position = Vector3(px, h + 1.0, pz)
+		rune.rotation_degrees = Vector3(45.0, 45.0, 0.0)
+		add_child(rune)
+		_floating_crystals.append(rune)
 
 
 func _setup_player_visual() -> void:
@@ -218,6 +329,7 @@ func _setup_player_visual() -> void:
 	var visual := Node3D.new()
 	visual.name = "HeroVisual"
 	player.add_child(visual)
+	_hero_visual = visual
 
 	var body_mat := StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.11, 0.13, 0.19)
@@ -267,6 +379,29 @@ func _setup_player_visual() -> void:
 	c_mat.roughness = 0.78
 	cape.material_override = c_mat
 	visual.add_child(cape)
+	_hero_cape = cape
+
+	# Aura sutil que acende só em Overdrive ou Maldição!
+	_hero_aura = CPUParticles3D.new()
+	_hero_aura.amount = 14
+	_hero_aura.lifetime = 0.65
+	_hero_aura.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_hero_aura.emission_sphere_radius = 0.65
+	_hero_aura.position = Vector3(0.0, 0.8, 0.0)
+	_hero_aura.direction = Vector3(0.0, 1.0, 0.0)
+	_hero_aura.spread = 35.0
+	_hero_aura.initial_velocity_min = 0.6
+	_hero_aura.initial_velocity_max = 1.6
+	var am := SphereMesh.new()
+	am.radius = 0.07
+	am.height = 0.14
+	var amat := StandardMaterial3D.new()
+	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	amat.albedo_color = Color(1.0, 0.32, 0.34, 0.85)
+	am.material = amat
+	_hero_aura.mesh = am
+	_hero_aura.emitting = false
+	visual.add_child(_hero_aura)
 
 	var holder := Node3D.new()
 	holder.name = "WeaponHolder"
@@ -346,6 +481,7 @@ func _setup_hud() -> void:
 	_hud.best_time = _best_time
 	_hud.best_no_hit = _best_no_hit
 	layer.add_child(_hud)
+	_build_tester_ui(layer)
 
 	if _boss != null:
 		_hud.boss_hp = _boss.hp
@@ -365,6 +501,93 @@ func _setup_hud() -> void:
 			"stamina": player.stamina,
 			"max_stamina": player.max_stamina,
 		})
+
+
+func _build_tester_ui(layer: CanvasLayer) -> void:
+	# Botão minimalista no canto inferior direito da Tela Título
+	_title_test_btn = Button.new()
+	_title_test_btn.text = "  TESTAR  "
+	_title_test_btn.anchor_left = 1.0
+	_title_test_btn.anchor_right = 1.0
+	_title_test_btn.anchor_top = 1.0
+	_title_test_btn.anchor_bottom = 1.0
+	_title_test_btn.offset_left = -118.0
+	_title_test_btn.offset_right = -24.0
+	_title_test_btn.offset_top = -54.0
+	_title_test_btn.offset_bottom = -22.0
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.06, 0.06, 0.10, 0.65)
+	bsb.border_color = Color(0.95, 0.90, 0.78, 0.55)
+	bsb.set_border_width_all(1)
+	bsb.set_corner_radius_all(4)
+	_title_test_btn.add_theme_stylebox_override("normal", bsb)
+	_title_test_btn.add_theme_color_override("font_color", Color(0.95, 0.92, 0.85, 0.88))
+	_title_test_btn.pressed.connect(_start_tester_mode)
+	layer.add_child(_title_test_btn)
+
+	# Painel compacto do modo Tester (só aparece ao clicar em TESTAR!)
+	_tester_panel = PanelContainer.new()
+	_tester_panel.anchor_left = 1.0
+	_tester_panel.anchor_right = 1.0
+	_tester_panel.anchor_top = 0.16
+	_tester_panel.anchor_bottom = 0.16
+	_tester_panel.offset_left = -176.0
+	_tester_panel.offset_right = -18.0
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.04, 0.04, 0.08, 0.78)
+	psb.border_color = Color(0.95, 0.90, 0.78, 0.45)
+	psb.set_border_width_all(1)
+	psb.set_corner_radius_all(6)
+	psb.set_content_margin_all(10)
+	_tester_panel.add_theme_stylebox_override("panel", psb)
+	_tester_panel.visible = false
+	layer.add_child(_tester_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	_tester_panel.add_child(vbox)
+
+	var p_row := HBoxContainer.new()
+	p_row.add_theme_constant_override("separation", 4)
+	vbox.add_child(p_row)
+	for p_num in [1, 2, 3]:
+		var pb := Button.new()
+		pb.text = "F%d" % p_num
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pb.pressed.connect(func():
+			if _boss != null:
+				_boss.set_tester_phase(p_num)
+				_on_boss_phase_changed(p_num)
+		)
+		p_row.add_child(pb)
+
+	var attacks := [
+		["SLAM", "slam"],
+		["PEDRAS", "beam"],
+		["METEOROS", "meteors"],
+		["CRUZ / ESTRELA", "cross"],
+		["ESPIRAL", "spiral"],
+		["CHARGE", "charge"],
+		["CATACLISMO", "cataclysm"],
+		["JULGAMENTO", "judgment"],
+	]
+	for item in attacks:
+		var ab := Button.new()
+		ab.text = item[0]
+		var key: String = item[1]
+		ab.pressed.connect(func():
+			if _boss != null:
+				_boss.trigger_tester_attack(key)
+		)
+		vbox.add_child(ab)
+
+	var back_btn := Button.new()
+	back_btn.text = "VOLTAR (R)"
+	back_btn.pressed.connect(func():
+		Engine.time_scale = 1.0
+		get_tree().reload_current_scene()
+	)
+	vbox.add_child(back_btn)
 
 
 func _on_combat_state_changed(s: Dictionary) -> void:
@@ -402,8 +625,18 @@ func _on_boss_posture_changed(cur: float, mx: float) -> void:
 func _on_boss_phase_changed(phase: int) -> void:
 	if _hud != null:
 		_hud.boss_phase = phase
-		if phase >= 2:
-			_hud.boss_name = "COLOSSO DA RUINA — DESPERTAR"
+		if phase == 2:
+			_hud.boss_name = "COLOSSO DA RUINA — FURIA"
+		elif phase >= 3:
+			_hud.boss_name = "COLOSSO DA RUINA — ULTIMO SUSPIRO"
+	if env_node != null and env_node.environment != null:
+		var env := env_node.environment
+		if phase == 2:
+			env.fog_light_color = Color(0.46, 0.36, 0.32)
+			env.fog_density = 0.025
+		elif phase >= 3:
+			env.fog_light_color = Color(0.38, 0.18, 0.18)
+			env.fog_density = 0.030
 
 
 func _on_boss_died() -> void:
@@ -466,21 +699,31 @@ class TitanBoss extends Node3D:
 	var player: CharacterBody3D = null
 	var cam: Camera3D = null
 	var model_path: String = ""
-	var max_hp: float = 620.0
-	var hp: float = 620.0
-	var max_posture: float = 160.0
+	var max_hp: float = 2200.0
+	var hp: float = 2200.0
+	var max_posture: float = 220.0
 	var posture: float = 0.0
-	var hit_radius: float = 1.95
+	var hit_radius: float = 3.1
 	var is_dead: bool = false
 	var phase: int = 1
 
 	var _is_stunned: bool = false
+	var _is_transitioning: bool = false
+	var _is_recovering: bool = false
+	var _is_spinning: bool = false
+	var tester_mode: bool = false
+	var _tester_busy: bool = false
 	var _stun_timer: float = 0.0
+	var _posture_decay_delay: float = 0.0
 	var _last_attack: String = ""
 	var _close_time: float = 0.0
 	var _far_time: float = 0.0
 	var _parry_hits_taken: int = 0
 	var _feint_unlocked: bool = false
+	var _stagger_count: int = 0
+	var _judgment_a_done: bool = false
+	var _judgment_b_done: bool = false
+	var _judgment_queue: int = 0
 	var _body_root: Node3D = null
 	var _anim: AnimationPlayer = null
 	var _phase2_aura: CPUParticles3D = null
@@ -488,7 +731,7 @@ class TitanBoss extends Node3D:
 	var _dizzy_pivot: Node3D = null
 	var _core_mat: StandardMaterial3D = null
 	var _use_custom_model: bool = false
-	var _arena_radius: float = 13.5
+	var _arena_radius: float = 24.5
 	var _sfx_hit: AudioStream = null
 
 	var _ai_started: bool = false
@@ -522,7 +765,7 @@ class TitanBoss extends Node3D:
 			if packed != null:
 				var inst := packed.instantiate() as Node3D
 				if inst != null:
-					inst.scale = Vector3(1.85, 1.85, 1.85)
+					inst.scale = Vector3(3.1, 3.1, 3.1)
 					inst.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 					_body_root.add_child(inst)
 					_use_custom_model = true
@@ -566,7 +809,7 @@ class TitanBoss extends Node3D:
 		_body_root.add_child(_phase2_aura)
 
 		_dizzy_pivot = Node3D.new()
-		_dizzy_pivot.position = Vector3(0.0, 5.75, 0.0)
+		_dizzy_pivot.position = Vector3(0.0, 8.2, 0.0)
 		_dizzy_pivot.visible = false
 		add_child(_dizzy_pivot)
 		for i in range(3):
@@ -620,25 +863,34 @@ class TitanBoss extends Node3D:
 	func _process(delta: float) -> void:
 		if is_dead:
 			return
+		# Postura decai devagar se o jogador não mantiver pressão (exige ritmo real!)
+		if not _is_stunned and posture > 0.0:
+			if _posture_decay_delay > 0.0:
+				_posture_decay_delay -= delta
+			else:
+				posture = max(0.0, posture - 4.5 * delta)
+				emit_signal("posture_changed", posture, max_posture)
+
 		if _is_stunned:
 			_stun_timer -= delta
 			_dizzy_pivot.rotate_y(4.8 * delta)
 			if _stun_timer <= 0.0:
 				_end_stagger()
-		elif player != null and not player.is_dead:
+		elif not _is_transitioning and not _is_spinning and player != null and not player.is_dead:
 			var d := player.global_position - global_position
 			d.y = 0.0
 			var dist: float = d.length()
-			if dist < 5.5:
+			if dist < 8.5:
 				_close_time += delta
-			elif dist > 9.5:
+			elif dist > 14.0:
 				_far_time += delta
 			if d.length_squared() > 0.1:
 				rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 4.5 * delta)
 
 	func _add_posture(amount: float) -> void:
-		if _is_stunned or is_dead:
+		if _is_stunned or _is_transitioning or is_dead:
 			return
+		_posture_decay_delay = 3.2
 		posture = clamp(posture + amount, 0.0, max_posture)
 		emit_signal("posture_changed", posture, max_posture)
 		if posture >= max_posture:
@@ -646,45 +898,120 @@ class TitanBoss extends Node3D:
 
 	func _trigger_stagger() -> void:
 		_is_stunned = true
-		_stun_timer = 2.8
+		_stagger_count += 1
+		# Cada quebra fica um pouquinho mais curta (chefe resistente!)
+		_stun_timer = max(2.2, 3.0 - _stagger_count * 0.15)
 		posture = 0.0
 		emit_signal("posture_changed", posture, max_posture)
 		_dizzy_pivot.visible = true
-		_play_fitted(ANIM_STAGGER, 2.8, 0.12)
+		_play_fitted(ANIM_STAGGER, _stun_timer, 0.12)
 		if _core_light != null:
 			_core_light.light_color = Color(0.25, 0.92, 1.0)
 		_shake(0.55)
-		_spawn_sparks(global_position + Vector3(0.0, 2.5, 0.0), Color(0.35, 0.95, 1.0), 10)
+		_spawn_sparks(global_position + Vector3(0.0, 2.5, 0.0), Color(0.35, 0.95, 1.0), 12)
 
 	func _end_stagger() -> void:
 		_is_stunned = false
 		_dizzy_pivot.visible = false
 		_refresh_core_color()
+		if _stagger_count >= 2 and not _judgment_a_done:
+			_judgment_a_done = true
+			_judgment_queue += 1
 		_play_idle()
 
-	func take_hit(damage: float, is_crit: bool = false) -> void:
+	func _trigger_phase_transition(new_phase: int) -> void:
+		phase = new_phase
+		_is_transitioning = true
+		_is_stunned = false
+		if _dizzy_pivot != null:
+			_dizzy_pivot.visible = false
+		if _phase2_aura != null:
+			_phase2_aura.emitting = true
+		emit_signal("phase_changed", new_phase)
+		_refresh_core_color()
+		_play_fitted(ANIM_PHASE2, 1.8, 0.10)
+		_shake(0.85)
+		_play_sfx(_sfx_hit, 2.5)
+		var ring_col: Color = Color(1.0, 0.35, 0.18) if new_phase == 2 else Color(1.0, 0.12, 0.18)
+		# Telegraph justo de 1.05s pra você conseguir sair ou dar Parry na transição!
+		var blast_radius: float = 10.5
+		var tele := _spawn_circle_telegraph(global_position, blast_radius, 1.05)
+		await get_tree().create_timer(1.05).timeout
+		if is_instance_valid(tele):
+			tele.queue_free()
 		if is_dead:
 			return
-		var mult: float = 2.0 if _is_stunned else 1.0
+		_shake(0.85)
+		_play_sfx(_sfx_hit, 2.5)
+		_spawn_shockwave_ring(global_position, blast_radius, ring_col)
+		_spawn_sparks(global_position + Vector3(0.0, 3.5, 0.0), ring_col, 24)
+		if player != null and not player.is_dead:
+			var flat_d: float = Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
+			if flat_d <= blast_radius:
+				player.receive_boss_attack(1.0, self)
+		await get_tree().create_timer(0.80).timeout
+		if not is_dead:
+			_is_transitioning = false
+			_play_idle()
+
+	func set_tester_phase(p_num: int) -> void:
+		phase = p_num
+		if _phase2_aura != null:
+			_phase2_aura.emitting = (p_num >= 2)
+		_refresh_core_color()
+
+	func trigger_tester_attack(key: String) -> void:
+		if _tester_busy or is_dead:
+			return
+		_tester_busy = true
+		global_position = Vector3(0.0, 0.5, 0.0)
+		var spd: float = 0.78 if phase >= 3 else (0.80 if phase == 2 else 0.92)
+		match key:
+			"slam": await _attack_slam(spd)
+			"beam": await _attack_beam(spd)
+			"meteors": await _attack_meteors(spd)
+			"cross": await _attack_cross_beams(spd)
+			"spiral": await _attack_spiral_volleys(spd)
+			"charge":
+				await _attack_charge(spd)
+				global_position = Vector3(0.0, 0.5, 0.0)
+			"cataclysm": await _attack_cataclysm(spd)
+			"judgment": await _attack_judgment(spd, phase >= 3)
+		_play_idle()
+		_tester_busy = false
+
+	func take_hit(damage: float, is_crit: bool = false) -> void:
+		if is_dead or _is_transitioning or tester_mode:
+			return
+		# Regra Shadow of the Colossus: armadura pesada de pé, VULNERÁVEL no stagger ou recovery!
+		var mult: float = 2.4 if _is_stunned else (0.95 if _is_recovering else (0.35 if phase == 1 else 0.38))
 		var final_dmg: float = damage * mult
 		hp = max(0.0, hp - final_dmg)
 		emit_signal("hp_changed", hp, max_hp)
-		_spawn_damage_popup(final_dmg, is_crit or _is_stunned)
-		_add_posture(damage * 0.48)
+		_spawn_damage_popup(final_dmg, _is_stunned or (is_crit and _is_recovering))
+		_add_posture(damage * 0.34)
 
-		if phase == 1 and hp <= max_hp * 0.5 and hp > 0.0:
-			phase = 2
-			if _phase2_aura != null:
-				_phase2_aura.emitting = true
-			emit_signal("phase_changed", 2)
-			_refresh_core_color()
-			_play(ANIM_PHASE2, 1.15, 0.12)
-			_shake(0.65)
-			_spawn_sparks(global_position + Vector3(0.0, 2.5, 0.0), Color(1.0, 0.25, 0.28), 16)
+		# Gatilho B: jogador com Maldição (M) ativa e boss abaixo de 50% HP!
+		if not _judgment_b_done and player != null and "curse_active" in player and player.curse_active and hp <= max_hp * 0.50 and hp > 0.0:
+			_judgment_b_done = true
+			_judgment_queue += 1
+
+		# Travas de fase (não deixa pular Fase 2/3 com 1 burst!)
+		if phase == 1 and hp <= max_hp * 0.65 and hp > 0.0:
+			hp = max_hp * 0.65
+			emit_signal("hp_changed", hp, max_hp)
+			_trigger_phase_transition(2)
+			return
+		elif phase == 2 and hp <= max_hp * 0.30 and hp > 0.0:
+			hp = max_hp * 0.30
+			emit_signal("hp_changed", hp, max_hp)
+			_trigger_phase_transition(3)
+			return
 
 		if hp <= 0.0:
 			is_dead = true
 			_is_stunned = false
+			_is_transitioning = false
 			if _dizzy_pivot != null:
 				_dizzy_pivot.visible = false
 			if _phase2_aura != null:
@@ -693,18 +1020,18 @@ class TitanBoss extends Node3D:
 			emit_signal("posture_changed", posture, max_posture)
 			_play(ANIM_DEATH, 1.0, 0.10)
 			emit_signal("boss_died")
-			_shake(0.85)
-			_spawn_shockwave_ring(global_position, 14.0, Color(1.0, 0.85, 0.30))
-			_spawn_sparks(global_position + Vector3(0.0, 2.5, 0.0), Color(1.0, 0.82, 0.25), 26)
-			Engine.time_scale = 0.28
-			get_tree().create_timer(0.35, true, false, true).timeout.connect(func():
+			_shake(0.95)
+			_spawn_shockwave_ring(global_position, 22.0, Color(1.0, 0.85, 0.30))
+			_spawn_sparks(global_position + Vector3(0.0, 3.0, 0.0), Color(1.0, 0.82, 0.25), 30)
+			Engine.time_scale = 0.25
+			get_tree().create_timer(0.45, true, false, true).timeout.connect(func():
 				Engine.time_scale = 1.0
 			)
 
 	func on_parried() -> void:
 		_parry_hits_taken += 1
 		_spawn_sparks(global_position + Vector3(0.0, 2.2, 0.0), Color(1.0, 0.85, 0.25), 10)
-		_add_posture(55.0)
+		_add_posture(45.0)
 		if _parry_hits_taken >= 2:
 			_feint_unlocked = true
 
@@ -739,97 +1066,270 @@ class TitanBoss extends Node3D:
 		_core_mat.emission_energy_multiplier = 3.6
 
 	func _pick_adaptive_attack() -> String:
-		# IA adaptativa estilo Lycaon (Shangri-La Frontier)
+		# IA adaptativa silenciosa estilo Lycaon + escala de Colosso!
 		var w_slam: float = 1.0
-		var w_beam: float = 1.0
+		var w_beam: float = 1.1
 		var w_meteors: float = 1.0
 		var w_charge: float = 1.0
+		var w_spiral: float = 1.15 if phase >= 2 else 0.75
 
-		var dist: float = 8.0
+		var dist: float = 12.0
 		if player != null:
 			dist = Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
 
-		if dist < 5.5 or _close_time > 3.0:
+		if dist < 8.5 or _close_time > 3.0:
 			w_slam += 2.2
-		if dist > 9.5 or _far_time > 3.0:
-			w_charge += 1.8
-			w_beam += 1.5
+			w_spiral += 1.0
+		if dist > 14.0 or _far_time > 3.0:
+			w_charge += 2.0
+			w_beam += 1.8
 		if _parry_hits_taken >= 2:
 			w_meteors += 2.0
+			w_spiral += 1.2
 			w_charge -= 0.4
 
 		if _last_attack == "slam": w_slam *= 0.2
 		elif _last_attack == "beam": w_beam *= 0.2
 		elif _last_attack == "meteors": w_meteors *= 0.2
 		elif _last_attack == "charge": w_charge *= 0.2
+		elif _last_attack == "spiral": w_spiral *= 0.2
 
 		_close_time *= 0.55
 		_far_time *= 0.55
 
-		var total: float = w_slam + w_beam + w_meteors + w_charge
+		var total: float = w_slam + w_beam + w_meteors + w_charge + w_spiral
 		var roll: float = randf() * total
-		if roll < w_slam:
-			return "slam"
+		if roll < w_slam: return "slam"
 		roll -= w_slam
-		if roll < w_beam:
-			return "beam"
+		if roll < w_beam: return "beam"
 		roll -= w_beam
-		if roll < w_meteors:
-			return "meteors"
+		if roll < w_meteors: return "meteors"
+		roll -= w_meteors
+		if roll < w_spiral: return "spiral"
 		return "charge"
 
 	func _ai_loop() -> void:
-		await get_tree().create_timer(1.4).timeout
+		await get_tree().create_timer(1.2).timeout
 		while is_inside_tree() and not is_dead:
-			if _is_stunned or player == null or player.is_dead:
+			if _is_stunned or _is_transitioning or player == null or player.is_dead:
 				await get_tree().create_timer(0.20).timeout
 				continue
-			var spd: float = 0.76 if phase >= 2 else 0.94
+			var spd: float = 0.78 if phase >= 3 else (0.80 if phase == 2 else 0.92)
+			# Prioridade absoluta: Especial condicional JULGAMENTO DO COLOSSO!
+			if _judgment_queue > 0:
+				_judgment_queue -= 1
+				var empowered: bool = (_judgment_a_done and _judgment_b_done and _judgment_queue == 0)
+				_is_recovering = false
+				await _attack_judgment(spd, empowered)
+				_is_recovering = true
+				_play_idle()
+				await get_tree().create_timer(2.2 if empowered else 1.8).timeout
+				_is_recovering = false
+				continue
 			var feint_mult: float = randf_range(1.12, 1.38) if _feint_unlocked and randf() < 0.45 else 1.0
 			var chosen: String = _pick_adaptive_attack()
 			_last_attack = chosen
+			_is_recovering = false
 			match chosen:
 				"slam": await _attack_slam(spd * feint_mult)
 				"beam":
-					if phase >= 2 and randf() < 0.6:
+					if phase >= 2 and randf() < (0.65 if phase >= 3 else 0.55):
 						await _attack_cross_beams(spd)
 					else:
 						await _attack_beam(spd * feint_mult)
-				"meteors": await _attack_meteors(spd)
-				"charge": await _attack_charge(spd * feint_mult)
-			_play_idle()
-			await get_tree().create_timer(randf_range(0.38, 0.62) if phase >= 2 else randf_range(0.55, 0.85)).timeout
+				"meteors":
+					if phase >= 2 and randf() < (0.55 if phase >= 3 else 0.35):
+						await _attack_cataclysm(spd)
+					else:
+						await _attack_meteors(spd)
+				"spiral": await _attack_spiral_volleys(spd)
+				"charge":
+					var dashes: int = 3 if (phase >= 3 and randf() < 0.55) else (2 if phase >= 3 else 1)
+					for d_idx in range(dashes):
+						if is_dead or _is_stunned or _is_transitioning:
+							break
+						await _attack_charge(spd * (0.88 if d_idx > 0 else feint_mult))
 
-	func _attack_cross_beams(spd: float) -> void:
-		var dur: float = 0.95 * spd
-		_play_fitted(ANIM_CROSS, dur + 0.35)
-		var base_ang: float = randf_range(0.0, PI * 0.5)
-		var dirs: Array[Vector3] = [
-			Vector3(cos(base_ang), 0.0, sin(base_ang)),
-			Vector3(-sin(base_ang), 0.0, cos(base_ang)),
-		]
-		var length: float = 30.0
-		var width: float = 2.4
-		var bars: Array[MeshInstance3D] = []
-		for d in dirs:
-			bars.append(_spawn_line_telegraph(global_position, d, width, length, dur))
-		await get_tree().create_timer(dur).timeout
-		for b in bars:
-			if is_instance_valid(b):
-				b.queue_free()
+			# Janela justa de contra-ataque (punir o Colosso após cada golpe!)
+			_is_recovering = true
+			_play_idle()
+			await get_tree().create_timer(randf_range(0.55, 0.80) if phase >= 3 else randf_range(0.75, 1.10)).timeout
+			_is_recovering = false
+
+	func _attack_spiral_volleys(spd: float) -> void:
+		_play_fitted(ANIM_PHASE2, 1.0 * spd)
+		await get_tree().create_timer(0.45 * spd).timeout
+		if is_dead or _is_stunned or _is_transitioning:
+			return
+
+		# Anéis de pedras fazendo CURVA EM ESPIRAL (galáxia girando pela arena!)
+		var rounds: int = 6 if phase >= 3 else (4 if phase == 2 else 2)
+		var count: int = 10 if phase >= 3 else 8
+		for w in range(rounds):
+			if is_dead or _is_stunned or _is_transitioning:
+				break
+			_shake(0.28)
+			_play_sfx(_sfx_hit, 1.2)
+			var offset_ang: float = w * (PI / float(count))
+			var round_twist_dir: float = 1.0 if randf() < 0.5 else -1.0
+			for i in range(count):
+				var ang: float = (TAU / float(count)) * i + offset_ang
+				var d := Vector3(cos(ang), 0.0, sin(ang))
+				# Todas as fases: cada rodada inteira sorteia esquerda/direita!
+				var curve_amt: float = randf_range(1.10, 1.45) * round_twist_dir
+				_fire_curved_boulder(global_position + d * 2.2 + Vector3(0.0, 1.8, 0.0), ang, 46.0, 14.0, curve_amt)
+			var wave_gap: float = 0.70 if phase >= 3 else (0.55 if phase == 2 else 0.40)
+			await get_tree().create_timer(wave_gap).timeout
+
+		# Espera quase acabar as ondas antes do próximo ataque!
+		await get_tree().create_timer(1.05).timeout
+
+	func _fire_curved_boulder(origin: Vector3, start_angle: float, max_radius: float, radial_speed: float, curve_rate: float) -> void:
+		var rock := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.85
+		sm.height = 1.7
+		sm.radial_segments = 8
+		sm.rings = 6
+		rock.mesh = sm
+		var rm := StandardMaterial3D.new()
+		rm.albedo_color = Color(0.36, 0.30, 0.26)
+		rm.roughness = 0.85
+		rm.emission_enabled = true
+		rm.emission = Color(1.0, 0.48, 0.14)
+		rm.emission_energy_multiplier = 2.2
+		rock.material_override = rm
+		get_parent().add_child(rock)
+		rock.global_position = origin
+
+		var center_xz := Vector2(origin.x, origin.z)
+		var r: float = 0.0
+		var ang: float = start_angle
+		var hit_done: bool = false
+		while r < max_radius and is_instance_valid(rock) and is_inside_tree():
+			var dt: float = get_process_delta_time()
+			r += radial_speed * dt
+			ang += curve_rate * dt
+			rock.global_position = Vector3(center_xz.x + cos(ang) * r, origin.y, center_xz.y + sin(ang) * r)
+			rock.rotate_x(9.0 * dt)
+			rock.rotate_z(5.5 * dt)
+			if not hit_done and player != null and not player.is_dead:
+				var d: float = Vector2(player.global_position.x - rock.global_position.x, player.global_position.z - rock.global_position.z).length()
+				if d <= 1.55:
+					hit_done = true
+					_spawn_sparks(rock.global_position, Color(1.0, 0.52, 0.18), 10)
+					player.receive_boss_attack(1.0, self)
+					break
+			await get_tree().process_frame
+		if is_instance_valid(rock):
+			_spawn_sparks(rock.global_position, Color(1.0, 0.45, 0.16), 5)
+			rock.queue_free()
+
+	func _attack_cataclysm(spd: float) -> void:
+		_play_fitted(ANIM_PHASE2, 1.3 * spd)
+		_shake(0.60)
+		await _attack_cross_beams(spd)
 		if is_dead or _is_stunned:
 			return
-		_shake(0.48)
+		await _attack_meteors(spd * 0.92)
+
+	func _attack_judgment(spd: float, empowered: bool = false) -> void:
+		_is_transitioning = true
+		_play_fitted(ANIM_PHASE2, 1.4, 0.08)
+		var ring_col: Color = Color(1.0, 0.12, 0.24) if empowered else Color(1.0, 0.45, 0.18)
+		var tele := _spawn_circle_telegraph(global_position, 9.5, 1.0)
+		await get_tree().create_timer(1.0).timeout
+		if is_instance_valid(tele):
+			tele.queue_free()
+		_is_transitioning = false
+		if is_dead or _is_stunned:
+			return
+
+		# Anéis sísmicos expansivos reais — dá pra dar PARRY no timing exato!
+		var rings: int = 4 if empowered else 3
+		for r_i in range(rings):
+			if is_dead:
+				return
+			var rad: float = 9.5 + r_i * 5.2
+			_shake(0.65 if empowered else 0.50)
+			_play_sfx(_sfx_hit, 2.5)
+			_fire_expanding_shockwave(global_position, max(0.5, rad - 5.5), rad, 0.50, ring_col)
+			await get_tree().create_timer(0.42).timeout
+
+		# Onda de pedras em espiral (12 normal / 16 empoderado!)
+		var spiral_count: int = 16 if empowered else 12
+		var twist_dir: float = 1.0 if randf() < 0.5 else -1.0
+		var b_spd: float = 18.0 if empowered else 15.0
+		for i in range(spiral_count):
+			var ang: float = (TAU / float(spiral_count)) * i
+			var d := Vector3(cos(ang), 0.0, sin(ang))
+			_fire_curved_boulder(global_position + d * 2.2 + Vector3(0.0, 1.8, 0.0), ang, 52.0, b_spd, 1.25 * twist_dir)
+
+		# Chuva de meteoros simultânea (6 normal / 9 empoderado!)
+		var m_count: int = 9 if empowered else 6
+		var m_spots: Array[Vector3] = []
+		var m_teles: Array[MeshInstance3D] = []
+		var m_dur: float = 0.92 * spd
+		for i in range(m_count):
+			var p: Vector3 = player.global_position if (i == 0 and player != null) else Vector3(randf_range(-16.0, 16.0), 0.5, randf_range(-16.0, 16.0))
+			m_spots.append(p)
+			m_teles.append(_spawn_circle_telegraph(p, 2.8, m_dur))
+			_spawn_falling_meteor(p, m_dur)
+		await get_tree().create_timer(m_dur).timeout
+		for t in m_teles:
+			if is_instance_valid(t):
+				t.queue_free()
+		if is_dead:
+			return
+		_shake(0.55)
 		_play_sfx(_sfx_hit, 2.0)
-		for d in dirs:
-			_fire_boulder_projectile(global_position + Vector3(0.0, 1.4, 0.0), d, 18.0, 24.0)
-			_fire_boulder_projectile(global_position + Vector3(0.0, 1.4, 0.0), -d, 18.0, 24.0)
-		await get_tree().create_timer(0.42).timeout
+		for p in m_spots:
+			_spawn_shockwave_ring(p, 2.8, ring_col)
+			_spawn_sparks(p + Vector3(0.0, 0.9, 0.0), ring_col, 6)
+			if player != null and not player.is_dead:
+				var dm: float = Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
+				if dm <= 2.7:
+					player.receive_boss_attack(1.0, self)
+
+	func _attack_cross_beams(spd: float) -> void:
+		var dur: float = 0.76 * spd
+		var base_ang: float = randf_range(0.0, PI * 0.5)
+		var length: float = 52.0
+		var width: float = 2.4
+		# 3 pisadas reais (+ → × → + na F2 | estrela 8 girando 0° → 22.5° → 45° na F3!)
+		var waves: int = 3
+		var rock_speed: float = 32.0 if phase >= 3 else 30.0
+		for w in range(waves):
+			if is_dead or _is_stunned or _is_transitioning:
+				return
+			_play_fitted(ANIM_CROSS, dur * 0.85 + 0.22, 0.06)
+			if _anim != null:
+				_anim.seek(0.0, true)
+			var dirs: Array[Vector3] = []
+			var rays: int = 8 if phase >= 3 else 4
+			var w_offset: float = base_ang + (w * (PI / float(rays)))
+			for i in range(rays):
+				var a: float = w_offset + (TAU / float(rays)) * i
+				dirs.append(Vector3(cos(a), 0.0, sin(a)))
+			var bars: Array[MeshInstance3D] = []
+			for d in dirs:
+				bars.append(_spawn_line_telegraph(global_position + d * (length * 0.5), d, width, length, dur * 0.82))
+			await get_tree().create_timer(dur * 0.82).timeout
+			for b in bars:
+				if is_instance_valid(b):
+					b.queue_free()
+			if is_dead or _is_stunned or _is_transitioning:
+				return
+			_shake(0.52)
+			_play_sfx(_sfx_hit, 2.0)
+			for d in dirs:
+				_fire_boulder_projectile(global_position + Vector3(0.0, 1.5, 0.0), d, 52.0, rock_speed)
+			await get_tree().create_timer(0.32 * spd).timeout
 
 	func _attack_slam(spd: float) -> void:
 		var dur: float = 0.95 * spd
 		_play_fitted(ANIM_SLAM, dur + 0.35)
-		var radius: float = 6.2
+		var radius: float = 8.2
 		var telegraph := _spawn_circle_telegraph(global_position, radius, dur)
 		await get_tree().create_timer(dur).timeout
 		if is_instance_valid(telegraph):
@@ -838,34 +1338,70 @@ class TitanBoss extends Node3D:
 			return
 		_shake(0.48)
 		_play_sfx(_sfx_hit, 2.0)
-		_spawn_shockwave_ring(global_position, radius, Color(1.0, 0.42, 0.18))
 		_spawn_sparks(global_position + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.55, 0.18), 8)
-		if player != null and not player.is_dead:
-			var flat_d: float = Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
-			if flat_d <= radius:
-				player.receive_boss_attack(1.0, self)
+		_fire_expanding_shockwave(global_position, 0.6, radius, 0.44, Color(1.0, 0.68, 0.22))
 
 		var do_outer: bool = (phase >= 2) or (_far_time > 2.2 and randf() < 0.65)
-		if do_outer and not is_dead and not _is_stunned:
-			await get_tree().create_timer(0.38 if phase >= 2 else 0.48).timeout
-			if is_dead or _is_stunned:
+		if do_outer and not is_dead and not _is_stunned and not _is_transitioning:
+			await get_tree().create_timer(0.48 if phase >= 2 else 0.56).timeout
+			if is_dead or _is_stunned or _is_transitioning:
 				return
-			_shake(0.38)
-			_play_sfx(_sfx_hit, 1.0)
-			_spawn_shockwave_ring(global_position, 11.0, Color(1.0, 0.18, 0.28))
-			if player != null and not player.is_dead:
-				var d2: float = Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
-				if d2 >= 5.5 and d2 <= 11.0:
-					player.receive_boss_attack(1.0, self)
+			_shake(0.42)
+			_play_sfx(_sfx_hit, 1.4)
+			_fire_expanding_shockwave(global_position, 7.2, 15.8, 0.58, Color(1.0, 0.34, 0.22))
+		# Fase 3: TRIPLO ANEL — todos os anéis são 100% visíveis e defensáveis com PARRY!
+		if phase >= 3 and not is_dead and not _is_stunned and not _is_transitioning:
+			await get_tree().create_timer(0.50).timeout
+			if is_dead or _is_stunned or _is_transitioning:
+				return
+			_shake(0.46)
+			_play_sfx(_sfx_hit, 1.8)
+			_fire_expanding_shockwave(global_position, 14.0, 23.2, 0.62, Color(1.0, 0.18, 0.28))
 		else:
-			await get_tree().create_timer(0.30).timeout
+			await get_tree().create_timer(0.32).timeout
+
+	func _fire_expanding_shockwave(pos: Vector3, start_r: float, end_r: float, dur: float, color: Color) -> void:
+		var m := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.88
+		torus.outer_radius = 1.0
+		torus.rings = 48
+		torus.ring_segments = 10
+		m.mesh = torus
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(color.r, color.g, color.b, 0.96)
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = 2.8
+		m.material_override = mat
+		get_parent().add_child(m)
+		m.global_position = Vector3(pos.x, 0.85, pos.z)
+
+		var elapsed: float = 0.0
+		var hit_done: bool = false
+		while elapsed < dur and is_instance_valid(m) and is_inside_tree():
+			elapsed += get_process_delta_time()
+			var t: float = clamp(elapsed / dur, 0.0, 1.0)
+			var cur_r: float = lerpf(start_r, end_r, t)
+			m.scale = Vector3(cur_r, 0.35, cur_r)
+			mat.albedo_color.a = 0.96 * (1.0 - t * 0.35)
+			if not hit_done and player != null and not player.is_dead:
+				var d: float = Vector2(player.global_position.x - pos.x, player.global_position.z - pos.z).length()
+				if abs(d - cur_r) <= 1.15:
+					hit_done = true
+					player.receive_boss_attack(1.0, self)
+			await get_tree().process_frame
+		if is_instance_valid(m):
+			m.queue_free()
 
 	func _attack_meteors(spd: float) -> void:
 		if player == null:
 			return
-		var dur: float = 0.98 * spd
+		var dur: float = 0.92 * spd
 		_play_fitted(ANIM_METEORS, dur + 0.35)
-		var count: int = 7 if phase >= 2 else 5
+		var count: int = 10 if phase >= 3 else (8 if phase == 2 else 5)
 		# 3 padrões silenciosos: 0 = aberto, 1 = fechado (cerca você!), 2 = muralha em linha!
 		var pattern: int = randi() % 3
 		if _close_time > 2.5 and randf() < 0.65:
@@ -936,41 +1472,55 @@ class TitanBoss extends Node3D:
 	func _attack_beam(spd: float) -> void:
 		if player == null:
 			return
-		var dur: float = 0.78 * spd
+		var dur: float = 0.72 * spd
 		_play_fitted(ANIM_BEAM, dur + 0.35)
-		var dir := player.global_position - global_position
-		dir.y = 0.0
-		dir = dir.normalized() if dir.length_squared() > 0.01 else Vector3.BACK
-		var length: float = 20.0
+		var length: float = 52.0
 		var width: float = 2.4
-		# Às vezes (ou na Fase 2 / após parries) dispara leque de 3 pedras em silêncio!
-		var spread_fan: bool = (phase >= 2 and randf() < 0.6) or (_parry_hits_taken >= 2 and randf() < 0.45)
-		var dirs: Array[Vector3] = [dir]
-		if spread_fan:
-			dirs = [
-				dir.rotated(Vector3.UP, deg_to_rad(-22.0)),
-				dir,
-				dir.rotated(Vector3.UP, deg_to_rad(22.0)),
-			]
-		var bars: Array[MeshInstance3D] = []
-		for d in dirs:
-			bars.append(_spawn_line_telegraph(global_position + d * (length * 0.5), d, width, length, dur))
-		await get_tree().create_timer(dur).timeout
-		for b in bars:
-			if is_instance_valid(b):
-				b.queue_free()
-		if is_dead or _is_stunned:
-			return
-		_shake(0.42 if spread_fan else 0.38)
-		_play_sfx(_sfx_hit, 1.5)
-		var spawn_pos := global_position + dir * 1.4 + Vector3(0.0, 1.6, 0.0)
-		_spawn_sparks(spawn_pos, Color(1.0, 0.62, 0.25), 8)
-		for i in range(dirs.size()):
-			var d: Vector3 = dirs[i]
-			if i == dirs.size() - 1:
-				await _fire_boulder_projectile(spawn_pos, d, length, 28.0)
-			else:
-				_fire_boulder_projectile(spawn_pos, d, length, 28.0)
+		# Fase 1: 1 pedra veloz (ou 3 após parry) | Fase 2: sempre 5 em leque | Fase 3: RAJADA DUPLA de 5!
+		var volleys: int = 2 if phase >= 3 else 1
+		for v in range(volleys):
+			if is_dead or _is_stunned or _is_transitioning or player == null:
+				return
+			var dir := player.global_position - global_position
+			dir.y = 0.0
+			dir = dir.normalized() if dir.length_squared() > 0.01 else Vector3.BACK
+			var dirs: Array[Vector3] = [dir]
+			if phase >= 2:
+				var shift: float = 7.0 if v == 1 else 0.0
+				dirs = [
+					dir.rotated(Vector3.UP, deg_to_rad(-28.0 + shift)),
+					dir.rotated(Vector3.UP, deg_to_rad(-14.0 + shift)),
+					dir.rotated(Vector3.UP, deg_to_rad(shift)),
+					dir.rotated(Vector3.UP, deg_to_rad(14.0 + shift)),
+					dir.rotated(Vector3.UP, deg_to_rad(28.0 + shift)),
+				]
+			elif _parry_hits_taken >= 2:
+				dirs = [
+					dir.rotated(Vector3.UP, deg_to_rad(-18.0)),
+					dir,
+					dir.rotated(Vector3.UP, deg_to_rad(18.0)),
+				]
+			var bars: Array[MeshInstance3D] = []
+			for d in dirs:
+				bars.append(_spawn_line_telegraph(global_position + d * (length * 0.5), d, width, length, dur * 0.78))
+			await get_tree().create_timer(dur * 0.78).timeout
+			for b in bars:
+				if is_instance_valid(b):
+					b.queue_free()
+			if is_dead or _is_stunned or _is_transitioning:
+				return
+			_shake(0.42)
+			_play_sfx(_sfx_hit, 1.8)
+			var spawn_pos := global_position + dir * 1.4 + Vector3(0.0, 1.6, 0.0)
+			_spawn_sparks(spawn_pos, Color(1.0, 0.62, 0.25), 8)
+			for i in range(dirs.size()):
+				var d: Vector3 = dirs[i]
+				if i == dirs.size() - 1 and v == volleys - 1:
+					await _fire_boulder_projectile(spawn_pos, d, length, 31.0 if phase >= 2 else 34.0)
+				else:
+					_fire_boulder_projectile(spawn_pos, d, length, 31.0 if phase >= 2 else 34.0)
+			if v < volleys - 1:
+				await get_tree().create_timer(0.32).timeout
 		await get_tree().create_timer(0.18).timeout
 
 	func _fire_boulder_projectile(origin: Vector3, dir: Vector3, max_dist: float, speed: float) -> void:
@@ -1023,7 +1573,7 @@ class TitanBoss extends Node3D:
 		var dir := aim_pos - global_position
 		dir.y = 0.0
 		dir = dir.normalized() if dir.length_squared() > 0.01 else Vector3.BACK
-		var dist: float = 12.5
+		var dist: float = 22.0
 		var target := global_position + dir * dist
 		var flat_t := Vector2(target.x, target.z)
 		if flat_t.length() > _arena_radius:

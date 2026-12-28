@@ -63,24 +63,23 @@ func _draw() -> void:
 	var dark := Color(0.04, 0.04, 0.07, 0.92)
 
 	# =========================================================
-	# 0. TELA TÍTULO (Estilo Hollow Knight sobre a arena viva!)
+	# 0. TELA TÍTULO (Ultra clean estilo Hollow Knight!)
 	# =========================================================
 	if show_title:
-		draw_rect(Rect2(0.0, 0.0, vp.x, vp.y), Color(0.02, 0.02, 0.05, 0.58), true)
-		var cy: float = vp.y * 0.42
-		draw_line(Vector2(vp.x * 0.24, cy - 52.0), Vector2(vp.x * 0.76, cy - 52.0), ivory_soft, 1.4)
-		_draw_diamond(Vector2(vp.x * 0.5, cy - 52.0), 5.0, ivory)
-		draw_string(font, Vector2(0.0, cy), _spaced("CINZAS DO COLOSSO"), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 40, ivory)
-		draw_line(Vector2(vp.x * 0.24, cy + 26.0), Vector2(vp.x * 0.76, cy + 26.0), ivory_soft, 1.4)
+		draw_rect(Rect2(0.0, 0.0, vp.x, vp.y), Color(0.02, 0.02, 0.04, 0.46), true)
+		var cy: float = vp.y * 0.45
+		draw_string(font, Vector2(0.0, cy), _spaced("CINZAS DO COLOSSO"), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 42, ivory)
+		draw_line(Vector2(vp.x * 0.30, cy + 20.0), Vector2(vp.x * 0.70, cy + 20.0), Color(0.95, 0.88, 0.72, 0.55), 1.2)
+		_draw_diamond(Vector2(vp.x * 0.5, cy + 20.0), 4.0, ivory)
 
-		var prompt_a: float = 0.52 + 0.45 * abs(sin(_pulse * 0.8))
-		draw_string(font, Vector2(0.0, cy + 78.0), "ENTER ou Clique para Iniciar", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 16, Color(1.0, 0.88, 0.58, prompt_a))
+		var prompt_a: float = 0.45 + 0.50 * abs(sin(_pulse * 0.75))
+		draw_string(font, Vector2(0.0, cy + 64.0), _spaced("JOGAR"), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 15, Color(1.0, 0.90, 0.65, prompt_a))
 
 		if best_time > 0.0:
-			var rec_txt: String = "MELHOR TEMPO  %s" % _format_time(best_time)
+			var rec_txt: String = _format_time(best_time)
 			if best_no_hit:
-				rec_txt += "   ✦  SEM DANO"
-			draw_string(font, Vector2(0.0, cy + 124.0), rec_txt, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 13, Color(0.95, 0.82, 0.42, 0.88))
+				rec_txt += "  ✦"
+			draw_string(font, Vector2(0.0, cy + 98.0), rec_txt, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 12, Color(0.95, 0.84, 0.48, 0.65))
 		return
 
 	var accent: Color = Color(1.0, 0.24, 0.30) if curse_active else (Color(0.30, 0.92, 1.0) if fusion_cd <= 0.05 else Color(0.40, 0.54, 0.72))
