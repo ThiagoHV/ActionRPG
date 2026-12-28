@@ -18,28 +18,88 @@ const HollowHUDScript = preload("res://scripts/titan/hollow_hud.gd")
 @onready var env_node: WorldEnvironment = get_node_or_null("WorldEnvironment")
 @onready var sun: DirectionalLight3D = get_node_or_null("DirectionalLight3D")
 
+const RECORDS_PATH: String = "user://boss_records.json"
+
 var _boss: Node3D = null
 var _hud: Control = null
 var _model_light: Node3D = null
 var _model_heavy: Node3D = null
 var _fallback_blade: MeshInstance3D = null
+var _fight_started: bool = false
+var _fight_finished: bool = false
+var _fight_time: float = 0.0
+var _took_damage: bool = false
+var _best_time: float = -1.0
+var _best_no_hit: bool = false
 
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	if cam != null and "offset" in cam:
 		cam.offset = Vector3(0.0, 12.2, 11.8)
+	_load_records()
 	_setup_atmosphere()
 	_setup_arena_visuals()
 	_setup_player_visual()
 	_spawn_boss()
 	_setup_hud()
+	if player != null and "victory_locked" in player:
+		player.victory_locked = true
+
+
+func _process(delta: float) -> void:
+	if _fight_started and not _fight_finished:
+		_fight_time += delta
+		if _hud != null:
+			_hud.fight_time = _fight_time
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _fight_started:
+		var start_pressed: bool = (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE)) or (event is InputEventMouseButton and event.pressed)
+		if start_pressed:
+			_start_fight()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		Engine.time_scale = 1.0
 		get_tree().reload_current_scene()
+
+
+func _start_fight() -> void:
+	_fight_started = true
+	_fight_time = 0.0
+	_took_damage = false
+	if _hud != null:
+		_hud.show_title = false
+		_hud.fight_time = 0.0
+	if player != null and "victory_locked" in player:
+		player.victory_locked = false
+	if _boss != null and _boss.has_method("start_ai"):
+		_boss.start_ai()
+
+
+func _load_records() -> void:
+	if not FileAccess.file_exists(RECORDS_PATH):
+		return
+	var f := FileAccess.open(RECORDS_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var data = JSON.parse_string(f.get_as_text())
+	f.close()
+	if data is Dictionary:
+		_best_time = float(data.get("best_time", -1.0))
+		_best_no_hit = bool(data.get("best_no_hit", false))
+
+
+func _save_records() -> void:
+	var f := FileAccess.open(RECORDS_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify({
+		"best_time": _best_time,
+		"best_no_hit": _best_no_hit,
+	}))
+	f.close()
 
 
 func _setup_atmosphere() -> void:
@@ -282,6 +342,9 @@ func _setup_hud() -> void:
 	layer.layer = 10
 	add_child(layer)
 	_hud = HollowHUDScript.new()
+	_hud.show_title = true
+	_hud.best_time = _best_time
+	_hud.best_no_hit = _best_no_hit
 	layer.add_child(_hud)
 
 	if _boss != null:
@@ -344,21 +407,38 @@ func _on_boss_phase_changed(phase: int) -> void:
 
 
 func _on_boss_died() -> void:
+	_fight_finished = true
 	if player != null and player.has_method("lock_for_victory"):
 		player.lock_for_victory()
+	var is_new: bool = (_best_time < 0.0 or _fight_time < _best_time)
+	if is_new:
+		_best_time = _fight_time
+	if not _took_damage:
+		_best_no_hit = true
+	_save_records()
 	if _hud != null:
+		_hud.best_time = _best_time
+		_hud.best_no_hit = _best_no_hit
+		_hud.is_new_record = is_new
 		_hud.banner_title = "VITORIA"
-		_hud.banner_sub = "R para lutar novamente"
+		var sub: String = "TEMPO %s" % _hud._format_time(_fight_time)
+		if not _took_damage:
+			sub += "  ✦  SEM DANO!"
+		sub += "   (R para reiniciar)"
+		_hud.banner_sub = sub
 		_hud.banner_color = Color(1.0, 0.88, 0.45)
 
 
 func _on_player_hp_changed(cur: float, mx: float) -> void:
+	if _fight_started and cur < mx:
+		_took_damage = true
 	if _hud != null:
 		_hud.player_hp = cur
 		_hud.player_max_hp = mx
 
 
 func _on_player_died() -> void:
+	_fight_finished = true
 	if _hud != null:
 		_hud.banner_title = "DERROTADO"
 		_hud.banner_sub = "R para tentar novamente"
@@ -411,12 +491,19 @@ class TitanBoss extends Node3D:
 	var _arena_radius: float = 13.5
 	var _sfx_hit: AudioStream = null
 
+	var _ai_started: bool = false
+
 	func _ready() -> void:
 		add_to_group("titan_boss")
 		_sfx_hit = load("res://assets/audio/HeavyHit.mp3") as AudioStream if ResourceLoader.exists("res://assets/audio/HeavyHit.mp3") else null
 		_build_visual()
 		emit_signal("hp_changed", hp, max_hp)
 		emit_signal("posture_changed", posture, max_posture)
+
+	func start_ai() -> void:
+		if _ai_started:
+			return
+		_ai_started = true
 		_ai_loop()
 
 	func _build_visual() -> void:
